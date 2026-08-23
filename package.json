@@ -1,0 +1,91 @@
+{
+  "name": "dahe-toolbox",
+  "version": "1.2.0",
+  "private": true,
+  "author": "大河工具箱项目",
+  "description": "大河工具箱：面向 FFmpeg 与 MKVToolNix 的现代任务式桌面 GUI",
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "dev": "concurrently -k \"npm:dev:renderer\" \"npm:dev:electron-compile\" \"npm:dev:electron\"",
+    "dev:renderer": "vite --host 127.0.0.1",
+    "dev:electron-compile": "tsc -p tsconfig.electron.json --watch --preserveWatchOutput",
+    "dev:electron": "wait-on tcp:5173 file:dist-electron/main.js && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .",
+    "build": "npm run typecheck && npm run build:electron && vite build",
+    "build:electron": "node scripts/clean-electron.mjs && tsc -p tsconfig.electron.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --exclude dist-electron/** --exclude dist/** --exclude release/**",
+    "test:integration": "npm run build:electron && node scripts/smoke-execution.mjs",
+    "test:watch": "vitest",
+    "start": "electron .",
+    "pack": "npm run build && electron-builder --dir",
+    "dist:win": "npm run build && electron-builder --win nsis portable --x64"
+  },
+  "dependencies": {
+    "fast-xml-parser": "5.11.0",
+    "lucide-react": "1.33.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "6.1.0",
+    "concurrently": "10.0.5",
+    "cross-env": "10.1.0",
+    "electron": "43.4.1",
+    "electron-builder": "26.15.3",
+    "typescript": "7.0.2",
+    "vite": "8.2.2",
+    "vitest": "4.1.11",
+    "wait-on": "9.1.0"
+  },
+  "build": {
+    "appId": "com.dahe.toolbox",
+    "productName": "大河工具箱",
+    "asar": true,
+    "directories": {
+      "buildResources": "build",
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "dist-electron/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/engines",
+        "to": "engines"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "artifactName": "Dahe-Toolbox-${version}-${arch}-setup.${ext}",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "大河工具箱",
+      "deleteAppDataOnUninstall": false
+    },
+    "portable": {
+      "artifactName": "Dahe-Toolbox-${version}-${arch}-portable.${ext}"
+    }
+  }
+}

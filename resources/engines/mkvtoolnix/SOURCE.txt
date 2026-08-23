@@ -1,0 +1,28 @@
+MKVToolNix command-line core distribution notice
+================================================
+
+Version: 100.0 (64-bit Windows portable release)
+Upstream author: Moritz Bunkus and MKVToolNix contributors
+Project site: https://mkvtoolnix.download/
+Binary archive: https://mkvtoolnix.download/windows/releases/100.0/mkvtoolnix-64-bit-100.0.7z
+Archive SHA-256: 061de38bd10e7e28697b897e0b890b78d6f2ec8d668a9c198600ed45c19672ab
+Corresponding source: https://mkvtoolnix.download/sources/mkvtoolnix-100.0.tar.xz
+Source signature: https://mkvtoolnix.download/sources/mkvtoolnix-100.0.tar.xz.sig
+Bundled source copy: source/mkvtoolnix-100.0.tar.xz
+Bundled source SHA-256: 74480D07A261BEEAA8BAF898248E668ECC56335E2527BBFFA841EF056DC028A1
+Bundled signature copy: source/mkvtoolnix-100.0.tar.xz.sig
+
+Included unmodified command-line executables:
+
+- mkvmerge.exe    SHA-256 74CD5C9756AF9025CD5577FE7602B5638B13B23A455D86152EB44D12D41C4116
+- mkvextract.exe  SHA-256 25BE8171282593B2FE00D1F668DAE9B051F6E32A0F0ADD45C5C454C8C34F94EE
+- mkvpropedit.exe SHA-256 24F232FB40CBF9525A50F55FA1E840E064658CBD28918B32B50614CDEAF72F90
+- mkvinfo.exe     SHA-256 BB55D1BC04158924677DAD30576DB751D2402CD02F8EF1DEC4FE95E882CFF4B0
+
+MKVToolNix is licensed under GNU GPL version 2. The complete license is
+included at doc/COPYING.txt. The corresponding complete source archive, its
+upstream GPG signature, the upstream README, NEWS and licenses for included
+third-party components are retained in this directory. Dahe Toolbox runs these
+programs as separate processes and does not modify their binaries.
+
+No MKVToolNix GUI binary or FFBox source code is included.

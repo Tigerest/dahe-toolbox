@@ -1,0 +1,33 @@
+FFmpeg bundled core notice
+===========================
+
+This application bundles the standalone ffmpeg.exe and ffprobe.exe command-line
+programs from the Gyan.dev FFmpeg 9.0.1 Essentials Build for Windows x64.
+The GUI launches these programs as separate processes and does not copy FFmpeg
+source code into the application.
+
+Binary package:
+https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.0.1-essentials_build.zip
+
+Binary SHA-256:
+fec81ae03971d9dd4be3ebe02e263bd2ec1d789483f931bdba5f5715e65da2e9
+
+Corresponding FFmpeg source revision:
+https://github.com/FFmpeg/FFmpeg/commit/bf1b838f2a
+
+FFmpeg 9.0.1 source archive:
+https://ffmpeg.org/releases/ffmpeg-9.0.1.tar.xz
+
+Build provider and build information:
+https://www.gyan.dev/ffmpeg/builds/
+
+FFmpeg project and legal information:
+https://ffmpeg.org/
+https://ffmpeg.org/legal.html
+
+This FFmpeg build is distributed under GNU GPL version 3. The complete license
+text is included beside this notice as LICENSE.GPLv3.txt. BUILD-README.txt is the
+unmodified build information supplied with the binary package.
+
+FFmpeg and this GUI are separate works. The FFmpeg copyright and licensing terms
+apply to the bundled FFmpeg programs; no ownership of FFmpeg is claimed here.

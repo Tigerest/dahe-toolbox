@@ -1,0 +1,13 @@
+node_modules/
+.artifacts/
+.cache/
+.downloads/
+dist/
+dist-electron/
+release/
+coverage/
+resources/engines/ffmpeg/*.exe
+resources/engines/mkvtoolnix/*.exe
+*.log
+.DS_Store
+Thumbs.db
