@@ -20,13 +20,14 @@ export function fitWindowBounds(
   const availableHeight = Math.max(560, workArea.height - margin * 2);
   const width = Math.round(clamp(requested.width, Math.min(1080, availableWidth), availableWidth));
   const height = Math.round(clamp(requested.height, Math.min(680, availableHeight), availableHeight));
-  const centeredX = current.x + (current.width - width) / 2;
-  const centeredY = current.y + (current.height - height) / 2;
   return {
     width,
     height,
-    x: Math.round(clamp(centeredX, workArea.x + margin, workArea.x + workArea.width - width - margin)),
-    y: Math.round(clamp(centeredY, workArea.y + margin, workArea.y + workArea.height - height - margin)),
+    // Keep the user's top-left anchor stable while content changes. Center-based
+    // resizing makes a shorter page increase y, so repeated tab changes look as
+    // if the whole application is walking down the screen.
+    x: Math.round(clamp(current.x, workArea.x + margin, workArea.x + workArea.width - width - margin)),
+    y: Math.round(clamp(current.y, workArea.y + margin, workArea.y + workArea.height - height - margin)),
   };
 }
 

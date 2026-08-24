@@ -1,6 +1,6 @@
 {
   "name": "dahe-toolbox",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "author": "大河工具箱项目",
   "description": "大河工具箱：面向 FFmpeg 与 MKVToolNix 的现代任务式桌面 GUI",

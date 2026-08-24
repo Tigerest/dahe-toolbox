@@ -83,6 +83,8 @@ const tracks = await evaluate(`(() => {
     tabs: [...document.querySelectorAll('.resource-tabs button')].map(button => button.textContent?.replace(/\\s+/g, ' ').trim()),
     rows: document.querySelectorAll('.track-row').length,
     selected: document.querySelectorAll('.track-row.is-selected').length,
+    x: screenX,
+    y: screenY,
     width: outerWidth,
     height: outerHeight,
     easeStandard: root.getPropertyValue('--ease-standard').trim(),
@@ -105,6 +107,8 @@ const attachments = await evaluate(`(() => {
     rows: rows.length,
     selected: document.querySelectorAll('.attachment-row.is-selected').length,
     values: rows.map(row => [...row.querySelectorAll('input:not([type="checkbox"])')].map(input => input.value)),
+    x: screenX,
+    y: screenY,
     width: outerWidth,
     height: outerHeight,
     panelHeight: document.querySelector('.parameter-panel')?.getBoundingClientRect().height,
@@ -140,6 +144,8 @@ const chapters = await evaluate(`(() => {
     translations: document.querySelectorAll('.chapter-translation').length,
     levels: rows.map(row => Number(getComputedStyle(row).getPropertyValue('--chapter-depth'))),
     titles: [...document.querySelectorAll('.chapter-title input')].map(input => input.value),
+    x: screenX,
+    y: screenY,
     width: outerWidth,
     height: outerHeight,
     panelHeight: document.querySelector('.parameter-panel')?.getBoundingClientRect().height,
@@ -153,6 +159,10 @@ if (!chapters.titles.includes('序章') || !chapters.titles.includes('嵌套章�
 }
 if (attachments.width < tracks.width || chapters.width < attachments.width || chapters.height < tracks.height) {
   throw new Error(`窗口没有随内容量展开：${JSON.stringify({ tracks, attachments, chapters })}`);
+}
+if (Math.abs(attachments.x - tracks.x) > 1 || Math.abs(attachments.y - tracks.y) > 1
+  || Math.abs(chapters.x - tracks.x) > 1 || Math.abs(chapters.y - tracks.y) > 1) {
+  throw new Error(`窗口切页时左上角发生漂移：${JSON.stringify({ tracks, attachments, chapters })}`);
 }
 const chaptersScreenshot = await screenshot('chapters');
 

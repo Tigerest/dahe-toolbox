@@ -1,4 +1,4 @@
-# 大河工具箱 Dahe Toolbox 1.2
+# 大河工具箱 Dahe Toolbox 1.2.1
 
 大河工具箱是一款面向 Windows x64 的任务式 FFmpeg / MKVToolNix 图形界面。工作流遵循“先选择功能和预设，再拖入文件”，主页面集中显示任务、进度与错误；视频预览只在需要时交给 mpv，不占用主工作区。
 
@@ -25,8 +25,8 @@ Windows 开启“减少动态效果”时，窗口与页面动画会近乎即时
 
 GitHub Release 提供：
 
-- `Dahe-Toolbox-1.2.0-x64-setup.exe`：NSIS 安装版。
-- `Dahe-Toolbox-1.2.0-x64-portable.exe`：无需安装的便携版。
+- `Dahe-Toolbox-1.2.1-x64-setup.exe`：NSIS 安装版。
+- `Dahe-Toolbox-1.2.1-x64-portable.exe`：无需安装的便携版。
 
 两种版本都内置 FFmpeg、FFprobe 9.0.1，以及 MKVToolNix 100.0 的 `mkvmerge`、`mkvextract`、`mkvpropedit` 和 `mkvinfo`，不依赖系统 PATH。软件尚未代码签名，Windows 可能显示 SmartScreen 提示；请在 Release 中核对 SHA-256。
 
