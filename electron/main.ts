@@ -88,7 +88,7 @@ async function runVersion(command: string, name: EngineName): Promise<{ ok: bool
       clearTimeout(timer);
       resolve({ ok: false, error: error.message });
     });
-    child.once('exit', (code) => {
+    child.once('close', (code) => {
       clearTimeout(timer);
       const output = firstLine(stdout) || firstLine(stderr);
       resolve(code === 0
@@ -133,7 +133,7 @@ async function runCapture(command: string, args: string[], timeoutMs = 8000): Pr
     child.stdout.on('data', (chunk: Buffer) => { if (stdout.length < limit) stdout += chunk.toString('utf8'); });
     child.stderr.on('data', (chunk: Buffer) => { if (stderr.length < limit) stderr += chunk.toString('utf8'); });
     child.once('error', (error) => finish({ code: null, stdout, stderr, error: error.message }));
-    child.once('exit', (code) => finish({ code, stdout, stderr }));
+    child.once('close', (code) => finish({ code, stdout, stderr }));
   });
 }
 
@@ -162,10 +162,11 @@ async function detectFfmpegCapabilities() {
     }
     const probe = await runCapture(ffmpeg.path, [
       '-hide_banner', '-loglevel', 'error',
-      '-f', 'lavfi', '-i', 'color=c=black:s=64x64:d=0.08',
+      // Small frames can be rejected by otherwise healthy hardware encoders.
+      '-f', 'lavfi', '-i', 'color=c=black:s=1280x720:r=30:d=0.1',
       '-frames:v', '1', '-c:v', encoder, '-f', 'null', '-',
     ], 10000);
-    const message = (probe.stderr || probe.stdout || probe.error || '').trim().slice(-1200);
+    const message = [probe.error, probe.stderr || probe.stdout].filter(Boolean).join('\n').trim().slice(0, 2400);
     hardware[encoder] = { compiled: true, available: probe.code === 0, error: probe.code === 0 ? undefined : message || '硬件初始化失败' };
   }
 
@@ -183,12 +184,13 @@ async function detectFfmpegCapabilities() {
 
 function isExecutionTask(value: unknown): value is ExecutionTask {
   if (!value || typeof value !== 'object') return false;
-  const task = value as Partial<ExecutionTask>;
+  const task = value as Partial<ExecutionTask> & { previousOutputs?: string[] };
   if (typeof task.id !== 'string' || task.id.length > 200) return false;
   if (!['ffmpeg', 'mkvmerge', 'mkvextract'].includes(task.engine ?? '')) return false;
   if (!Array.isArray(task.sources) || !task.sources.length || task.sources.length > 200) return false;
   if (!task.sources.every((source) => typeof source === 'string' && path.isAbsolute(source))) return false;
   if (typeof task.outputPath !== 'string' || !path.isAbsolute(task.outputPath)) return false;
+  if (task.previousOutputs != null && (!Array.isArray(task.previousOutputs) || task.previousOutputs.length > 20000 || !task.previousOutputs.every((item) => typeof item === 'string' && path.isAbsolute(item)))) return false;
   if (!task.parameters || typeof task.parameters !== 'object') return false;
   if (task.trackOptions != null) {
     if (!Array.isArray(task.trackOptions) || task.trackOptions.length > 1000) return false;
@@ -379,6 +381,14 @@ function registerIpc(): void {
   });
 
   ipcMain.handle('storage:save-task-state', (_event, value: unknown) => saveState(value));
+  ipcMain.handle('files:existing', async (_event, paths: unknown) => {
+    if (!Array.isArray(paths) || paths.length > 2000 || !paths.every((item) => typeof item === 'string' && item.length <= 8192 && path.isAbsolute(item))) throw new Error('文件路径列表无效');
+    const checked = await Promise.all(paths.map(async (item: string) => {
+      try { await stat(item); return item; }
+      catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT' || (error as NodeJS.ErrnoException).code === 'ENOTDIR') return undefined; throw error; }
+    }));
+    return checked.filter((item): item is string => item !== undefined);
+  });
 
   ipcMain.handle('engines:detect', async () => {
     const names: EngineName[] = ['ffmpeg', 'ffprobe', 'mpv', 'mkvmerge', 'mkvextract', 'mkvpropedit'];

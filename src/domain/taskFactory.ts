@@ -98,6 +98,7 @@ export function filenameOf(filePath: string): string {
 }
 
 export function refreshTaskOutput(task: MediaTask, parameters: TaskParameters): Pick<MediaTask, 'parameters' | 'outputPath'> {
+  if (task.engine === 'mkvextract') return { parameters: cloneParameters(parameters), outputPath: task.outputPath };
   const grouped = task.sources.length > 1 || task.featureId === 'mkv-workshop' || task.featureId === 'video-merge';
   const output = outputPathFor(task.sources[0], parameters, task.outputDirectory, grouped);
   return { parameters: cloneParameters(parameters), outputPath: output.outputPath };

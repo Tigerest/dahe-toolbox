@@ -80,6 +80,29 @@ export function createTrackOptions(task: MediaTask, sourceInfo: MediaSourceInfo[
   }));
 }
 
+/** Append inspected track sources while retaining every existing resource edit. */
+export function appendTrackSources(task: MediaTask, candidates: MediaSourceInfo[]): MediaTask {
+  if (task.engine !== 'mkvmerge' || task.inspectionStatus !== 'ready') throw new Error('请先选择一个已读取完成的 MKV 封装任务。');
+  if (task.sourceInfo?.length !== task.sources.length) throw new Error('当前输入信息不完整，请重新读取后添加轨道。');
+  const key = (value: string) => value.replaceAll('/', '\\').toLocaleLowerCase();
+  const seen = new Set(task.sources.map(key));
+  const additions = candidates.filter((source) => {
+    if (seen.has(key(source.sourcePath))) return false;
+    seen.add(key(source.sourcePath));
+    if (!source.tracks.length) throw new Error(`“${source.sourcePath}”中没有可添加的媒体轨道。`);
+    return true;
+  });
+  if (!additions.length) return task;
+  const offset = task.sources.length;
+  const newTracks = createTrackOptions(task, additions).map((track) => ({ ...track, sourceIndex: track.sourceIndex + offset, key: `${track.sourceIndex + offset}:${track.id}`, selected: true }));
+  // Track import does not implicitly enable attachments or chapters from the new files.
+  const newAttachments = createAttachmentOptions(additions).map((attachment) => ({ ...attachment, sourceIndex: attachment.sourceIndex + offset, key: `${attachment.sourceIndex + offset}:${attachment.id}`, selected: false }));
+  const trackOptions = [...(task.trackOptions ?? []), ...newTracks];
+  const attachmentOptions = [...(task.attachmentOptions ?? []), ...newAttachments];
+  if (offset + additions.length > 200 || trackOptions.length > 1000 || attachmentOptions.length > 2000) throw new Error('添加后超过单个任务的输入或轨道数量限制，请分为多个任务。');
+  return { ...task, sources: [...task.sources, ...additions.map((source) => source.sourcePath)], sourceInfo: [...task.sourceInfo, ...additions], trackOptions, attachmentOptions };
+}
+
 function prefixedChapter(chapter: MkvChapterAtom, prefix: string): MkvChapterAtom {
   const key = `${prefix}:${chapter.key}`;
   return {

@@ -1,5 +1,6 @@
-import { Activity, Boxes, CircleAlert, CircleCheck, Settings2 } from 'lucide-react';
+import { Activity, ArrowRight, Boxes, CircleAlert, CircleCheck, HelpCircle, Settings2, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { CommandBar } from './components/CommandBar';
 import { CurrentTaskStrip } from './components/CurrentTaskStrip';
 import { EngineDiagnostics } from './components/EngineDiagnostics';
@@ -11,12 +12,12 @@ import { DEFAULT_PARAMETERS, FEATURES, getFeature, getPreset } from './domain/fe
 import { resolveHardwareEncoder } from './domain/hardware';
 import {
   countChapterAtoms,
+  appendTrackSources,
   createAttachmentOptions,
   createChapterEditions,
   createNewAttachmentOption,
   createTrackOptions,
   isMkvToolTask,
-  selectedTrackCount,
 } from './domain/mkv';
 import { createTasks, refreshTaskOutput } from './domain/taskFactory';
 import type {
@@ -30,6 +31,8 @@ import type {
   TaskParameters,
 } from './domain/types';
 import { preferredWindowSize, type ResourceView } from './domain/windowSizing';
+import { FEATURE_GUIDES, type ParameterTab } from './domain/featureGuides';
+import { editRestriction, filterTasks, outputPaths, parametersForPreset, relocateTask, reserveTaskOutputs, resetCompletedTasks, retryTask, taskIssue, type TaskFilter } from './domain/workflow';
 
 type DraftMap = Partial<Record<FeatureId, TaskParameters>>;
 type PresetMap = Partial<Record<FeatureId, string>>;
@@ -63,14 +66,8 @@ function isTask(value: unknown): value is MediaTask {
     && typeof candidate.createdAt === 'string';
 }
 
-function insertCopySuffix(filePath: string): string {
-  const slash = Math.max(filePath.lastIndexOf('/'), filePath.lastIndexOf('\\'));
-  const dot = filePath.lastIndexOf('.');
-  return dot > slash ? `${filePath.slice(0, dot)}_copy${filePath.slice(dot)}` : `${filePath}_copy`;
-}
-
 export default function App() {
-  const [selectedFeatureId, setSelectedFeatureId] = useState<FeatureId | null>(null);
+  const [selectedFeatureId, setSelectedFeatureId] = useState<FeatureId | null>('video-transcode');
   const [selectedPresetByFeature, setSelectedPresetByFeature] = useState<PresetMap>(defaultPresetMap);
   const [draftsByFeature, setDraftsByFeature] = useState<DraftMap>({});
   const [outputDirectory, setOutputDirectory] = useState('');
@@ -82,10 +79,29 @@ export default function App() {
   const [isDragging, setIsDragging] = useState(false);
   const [toast, setToast] = useState<{ message: string; kind: 'ok' | 'warning' | 'error' } | null>(null);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
+  const [checkingEngines, setCheckingEngines] = useState(false);
+  const [filter, setFilter] = useState<TaskFilter>('all');
+  const [query, setQuery] = useState('');
+  const [showHelp, setShowHelp] = useState(true);
+  const [submittedIds, setSubmittedIds] = useState<Set<string>>(new Set());
+  const submittedRef = useRef(new Set<string>());
+  const inspectionRequests = useRef(new Map<string, number>());
+  const inspectionSequence = useRef(0);
+  const trackImports = useRef(new Map<string, symbol>());
+  const pendingTrackImports = useRef(new Set<string>());
+  const [importingTaskIds, setImportingTaskIds] = useState(new Set<string>());
+  const resetRequests = useRef(new Map<string, symbol>());
+  const resetPending = useRef(false);
+  const [resettingTasks, setResettingTasks] = useState(false);
+  const [panelRequest, setPanelRequest] = useState<{ tab: ParameterTab; sequence: number; reveal?: boolean }>({ tab: 'preset', sequence: 0 });
+  const [removedTasks, setRemovedTasks] = useState<MediaTask[]>([]);
+  const [saveStatus, setSaveStatus] = useState('正在加载工作区…');
+  const toastTimer = useRef<number | undefined>(undefined);
   const [panelLayout, setPanelLayout] = useState<{ resourceView: ResourceView; panelExpanded: boolean; mkvEditor: boolean }>({
     resourceView: 'tracks', panelExpanded: true, mkvEditor: false,
   });
   const dragDepth = useRef(0);
+  const mainRef = useRef<HTMLElement>(null);
   const saveFailureShown = useRef(false);
 
   const feature = getFeature(selectedFeatureId);
@@ -93,6 +109,9 @@ export default function App() {
   const preset = feature ? getPreset(feature, presetId) : undefined;
   const selectedTasks = useMemo(() => tasks.filter((task) => selectedIds.has(task.id)), [tasks, selectedIds]);
   const selectedTask = selectedTasks[0];
+  const visibleTasks = useMemo(() => filterTasks(tasks, filter, query), [tasks, filter, query]);
+  const restriction = editRestriction(selectedTasks, submittedIds);
+  const guide = feature ? FEATURE_GUIDES[feature.id] : undefined;
   const panelFeature = selectedTask ? getFeature(selectedTask.featureId) : feature;
   const panelPreset = panelFeature
     ? getPreset(panelFeature, selectedTask?.presetId ?? selectedPresetByFeature[panelFeature.id])
@@ -101,41 +120,60 @@ export default function App() {
     ?? (feature && preset ? draftsByFeature[feature.id] ?? preset.parameters : DEFAULT_PARAMETERS);
 
   const notify = useCallback((message: string, kind: 'ok' | 'warning' | 'error' = 'ok') => {
+    window.clearTimeout(toastTimer.current);
     setToast({ message, kind });
-    window.setTimeout(() => setToast(null), 2600);
+    toastTimer.current = window.setTimeout(() => setToast(null), kind === 'ok' ? 3500 : 6500);
   }, []);
+
+  const openPanel = (tab: ParameterTab, reveal = true) => setPanelRequest((current) => ({ tab, sequence: current.sequence + 1, reveal }));
+  const editDraft = (tab: ParameterTab = guide?.target ?? 'preset') => { setSelectedIds(new Set()); openPanel(tab); };
+  const canEditTask = (task: MediaTask) => !editRestriction([task], submittedRef.current);
+
+  const refreshEngines = async () => {
+    if (!window.desktopApi || checkingEngines) return;
+    setCheckingEngines(true);
+    try {
+      const [detected, detectedCapabilities] = await Promise.all([window.desktopApi.detectEngines(), window.desktopApi.detectFfmpegCapabilities()]);
+      setEngines(detected); setCapabilities(detectedCapabilities);
+      notify('核心与硬件检测已更新。');
+    } catch (error) { notify(`检测失败：${String(error)}`, 'error'); }
+    finally { setCheckingEngines(false); }
+  };
 
   const inspectTasks = useCallback(async (candidates: MediaTask[]) => {
     const inspectable = candidates.filter(isMkvToolTask);
     if (!inspectable.length) return;
+    const requests = inspectable.map((candidate) => {
+      const sequence = ++inspectionSequence.current;
+      inspectionRequests.current.set(candidate.id, sequence);
+      return { candidate, sequence };
+    });
     setTasks((current) => current.map((task) => inspectable.some((item) => item.id === task.id)
       ? { ...task, inspectionStatus: 'loading', inspectionError: undefined }
       : task));
 
-    await Promise.all(inspectable.map(async (candidate) => {
+    await Promise.all(requests.map(async ({ candidate, sequence }) => {
       try {
         if (!window.desktopApi) throw new Error('桌面桥接尚未就绪');
         const results = await Promise.all(candidate.sources.map((source) => window.desktopApi!.inspectMedia(source)));
         const failure = results.find((result) => !result.ok);
         if (failure && !failure.ok) throw new Error(failure.error);
         const sourceInfo = results.map((result) => (result as { ok: true; info: MediaSourceInfo }).info);
-        const trackOptions = createTrackOptions(candidate, sourceInfo);
         const attachmentOptions = createAttachmentOptions(sourceInfo);
         const chapterEditions = createChapterEditions(sourceInfo);
-        const firstSelectedOutput = trackOptions.find((track) => track.selected)?.outputPath;
-        setTasks((current) => current.map((task) => task.id === candidate.id ? {
-          ...task,
-          sourceInfo,
-          trackOptions,
-          attachmentOptions,
-          chapterEditions,
-          outputPath: task.engine === 'mkvextract' && firstSelectedOutput ? firstSelectedOutput : task.outputPath,
-          inspectionStatus: 'ready',
-          inspectionError: undefined,
-        } : task));
+        setTasks((current) => current.map((task) => {
+          if (task.id !== candidate.id || inspectionRequests.current.get(candidate.id) !== sequence || submittedRef.current.has(task.id)) return task;
+          const trackOptions = createTrackOptions(task, sourceInfo);
+          const firstSelectedOutput = trackOptions.find((track) => track.selected)?.outputPath;
+          return reserveTaskOutputs([{
+            ...task, sourceInfo, trackOptions, attachmentOptions, chapterEditions,
+            outputPath: task.engine === 'mkvextract' && firstSelectedOutput ? firstSelectedOutput : task.outputPath,
+            inspectionStatus: 'ready', inspectionError: undefined,
+          }], current.filter((item) => item.id !== task.id))[0];
+        }));
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        setTasks((current) => current.map((task) => task.id === candidate.id
+        setTasks((current) => current.map((task) => task.id === candidate.id && inspectionRequests.current.get(candidate.id) === sequence && !submittedRef.current.has(task.id)
           ? { ...task, inspectionStatus: 'error', inspectionError: message }
           : task));
       }
@@ -184,13 +222,19 @@ export default function App() {
       if (active && ffmpegCapabilities) setCapabilities(ffmpegCapabilities);
       if (active) setHydrated(true);
     };
-    void hydrate();
+    void hydrate().catch((error) => {
+      if (active) { setHydrated(true); notify(`工作区初始化失败：${String(error)}`, 'error'); }
+    });
     return () => { active = false; };
-  }, [inspectTasks]);
+  }, [inspectTasks, notify]);
 
   useEffect(() => {
     if (!window.desktopApi) return;
     return window.desktopApi.onTaskEvent((event) => {
+      if (event.type === 'complete' || event.type === 'failed' || (event.type === 'status' && event.status === 'cancelled')) {
+        submittedRef.current.delete(event.taskId);
+        setSubmittedIds(new Set(submittedRef.current));
+      }
       setTasks((current) => current.map((task) => {
         if (task.id !== event.taskId) return task;
         if (event.type === 'progress') {
@@ -208,7 +252,7 @@ export default function App() {
           return { ...task, status: 'failed', error: event.error ?? '任务执行失败', etaSeconds: undefined };
         }
         if (event.type === 'status' && event.status) {
-          return { ...task, status: event.status, error: event.status === 'running' ? undefined : task.error };
+          return { ...task, status: event.status, etaSeconds: undefined, error: event.status === 'running' ? undefined : task.error };
         }
         return task;
       }));
@@ -219,6 +263,7 @@ export default function App() {
 
   useEffect(() => {
     if (!hydrated || !window.desktopApi) return;
+    setSaveStatus('正在保存…');
     const timer = window.setTimeout(() => {
       const state: PersistedTaskState = {
         version: 1,
@@ -234,7 +279,8 @@ export default function App() {
           notify(`任务状态保存失败：${result.error ?? '未知错误'}`, 'error');
         }
         if (result.ok) saveFailureShown.current = false;
-      });
+        setSaveStatus(result.ok ? '工作区已自动保存' : '自动保存失败');
+      }).catch((error) => { setSaveStatus('自动保存失败'); notify(`自动保存失败：${String(error)}`, 'error'); });
     }, 350);
     return () => window.clearTimeout(timer);
   }, [draftsByFeature, hydrated, notify, outputDirectory, selectedFeatureId, selectedPresetByFeature, tasks]);
@@ -244,6 +290,9 @@ export default function App() {
     const nextPreset = getPreset(nextFeature, selectedPresetByFeature[id]);
     setSelectedFeatureId(id);
     setSelectedIds(new Set());
+    setQuery(''); setFilter('all');
+    openPanel(FEATURE_GUIDES[id].target, false);
+    mainRef.current?.scrollTo({ top: 0 });
     setDraftsByFeature((current) => current[id]
       ? current
       : { ...current, [id]: cloneParameters(nextPreset.parameters) });
@@ -253,11 +302,12 @@ export default function App() {
     if (!feature) return;
     const nextPreset = getPreset(feature, nextPresetId);
     setSelectedPresetByFeature((current) => ({ ...current, [feature.id]: nextPreset.id }));
-    setDraftsByFeature((current) => ({ ...current, [feature.id]: cloneParameters(nextPreset.parameters) }));
+    setDraftsByFeature((current) => ({ ...current, [feature.id]: parametersForPreset(feature.id, nextPreset.parameters, current[feature.id]) }));
     setSelectedIds(new Set());
   };
 
   const addInputPaths = useCallback((paths: string[]) => {
+    if (!paths.length) return;
     if (!feature || !preset) {
       notify('请先选择处理功能和预设。', 'warning');
       return;
@@ -268,20 +318,33 @@ export default function App() {
       notify('没有识别到可以加入的文件。', 'warning');
       return;
     }
-    setTasks((current) => [...current, ...added]);
-    setSelectedIds(new Set(added.map((task) => task.id)));
+    setTasks((current) => [...current, ...reserveTaskOutputs(added, current)]);
+    setSelectedIds(new Set([added[0].id]));
+    setFilter('all');
+    setQuery('');
+    setPanelRequest((current) => ({ tab: FEATURE_GUIDES[feature.id].target, sequence: current.sequence + 1, reveal: true }));
     void inspectTasks(added);
     notify(`已使用“${preset.name}”创建 ${added.length} 个任务。`);
   }, [draftsByFeature, feature, inspectTasks, notify, outputDirectory, preset]);
 
-  const selectFiles = async () => addInputPaths(await window.desktopApi?.selectFiles() ?? []);
-  const selectFolder = async () => addInputPaths(await window.desktopApi?.selectFolderFiles() ?? []);
+  const selectFiles = async () => {
+    if (!window.desktopApi) { notify('请在桌面应用中添加本地文件。', 'warning'); return; }
+    try { addInputPaths(await window.desktopApi.selectFiles()); } catch (error) { notify(`添加文件失败：${String(error)}`, 'error'); }
+  };
+  const selectFolder = async () => {
+    if (!window.desktopApi) { notify('请在桌面应用中添加本地文件夹。', 'warning'); return; }
+    try { const paths = await window.desktopApi.selectFolderFiles(); addInputPaths(paths); } catch (error) { notify(`读取文件夹失败：${String(error)}`, 'error'); }
+  };
   const selectOutput = async () => {
-    const selected = await window.desktopApi?.selectOutputDirectory();
-    if (selected) setOutputDirectory(selected);
+    try {
+      const selected = await window.desktopApi?.selectOutputDirectory();
+      if (selected) setOutputDirectory(selected);
+    } catch (error) { notify(`选择目录失败：${String(error)}`, 'error'); }
   };
 
   const toggleTask = (id: string, additive: boolean) => {
+    const target = tasks.find((task) => task.id === id);
+    if (!additive && target) { setSelectedFeatureId(target.featureId); openPanel(FEATURE_GUIDES[target.featureId].target); }
     setSelectedIds((current) => {
       if (!additive) return new Set([id]);
       const next = new Set(current);
@@ -291,13 +354,19 @@ export default function App() {
   };
 
   const toggleAll = () => {
-    setSelectedIds((current) => current.size === tasks.length ? new Set() : new Set(tasks.map((task) => task.id)));
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      const allVisibleSelected = visibleTasks.every((task) => current.has(task.id));
+      visibleTasks.forEach((task) => { if (allVisibleSelected) next.delete(task.id); else next.add(task.id); });
+      return next;
+    });
   };
 
   const changeParameters = (patch: Partial<TaskParameters>) => {
+    if (restriction) return;
     if (selectedIds.size) {
       setTasks((current) => current.map((task) => {
-        if (!selectedIds.has(task.id)) return task;
+        if (!selectedIds.has(task.id) || !canEditTask(task)) return task;
         const nextParameters = { ...task.parameters, ...patch };
         return { ...task, ...refreshTaskOutput(task, nextParameters) };
       }));
@@ -311,11 +380,16 @@ export default function App() {
   };
 
   const resetParameters = () => {
-    if (!panelPreset) return;
+    if (!panelPreset || restriction) return;
     if (selectedIds.size) {
-      setTasks((current) => current.map((task) => selectedIds.has(task.id)
-        ? { ...task, ...refreshTaskOutput(task, panelPreset.parameters), presetId: panelPreset.id, presetName: panelPreset.name }
-        : task));
+      setTasks((current) => {
+        const candidates = current.filter((task) => selectedIds.has(task.id) && canEditTask(task)).map((task) => {
+          const ownPreset = getPreset(getFeature(task.featureId)!, task.presetId);
+          return { ...task, ...refreshTaskOutput(task, task.previousOutputs?.length ? { ...ownPreset.parameters, outputSuffix: task.parameters.outputSuffix, overwrite: false } : ownPreset.parameters) };
+        });
+        const next = new Map(reserveTaskOutputs(candidates, current.filter((task) => !selectedIds.has(task.id))).map((task) => [task.id, task]));
+        return current.map((task) => next.get(task.id) ?? task);
+      });
     } else if (feature) {
       setDraftsByFeature((current) => ({ ...current, [feature.id]: cloneParameters(panelPreset.parameters) }));
     }
@@ -324,7 +398,7 @@ export default function App() {
 
   const changeTrack = (taskId: string, trackKey: string, patch: Partial<MkvTrackOption>) => {
     setTasks((current) => current.map((task) => {
-      if (task.id !== taskId || !task.trackOptions) return task;
+      if (task.id !== taskId || !task.trackOptions || !canEditTask(task)) return task;
       const trackOptions = task.trackOptions.map((track) => track.key === trackKey ? { ...track, ...patch } : track);
       const firstSelectedOutput = trackOptions.find((track) => track.selected)?.outputPath;
       return {
@@ -335,8 +409,56 @@ export default function App() {
     }));
   };
 
+  const addTaskSources = async (taskId: string, droppedPaths?: string[]) => {
+    dragDepth.current = 0; setIsDragging(false);
+    const target = tasks.find((task) => task.id === taskId);
+    if (!target || pendingTrackImports.current.has(taskId) || !window.desktopApi) return;
+    if (!canEditTask(target)) { if (droppedPaths?.length) notify(target.status === 'completed' ? '先点击“重置并编辑”，即可继续添加轨道。' : '当前任务不能编辑，请等待执行结束。', 'warning'); return; }
+    if (target.engine !== 'mkvmerge' && target.featureId !== 'video-merge') return;
+    const token = Symbol(taskId);
+    trackImports.current.set(taskId, token);
+    pendingTrackImports.current.add(taskId); setImportingTaskIds(new Set(pendingTrackImports.current));
+    try {
+      const selected = droppedPaths ?? await window.desktopApi.selectFiles();
+      const existing = new Set(target.sources.map((source) => source.replaceAll('/', '\\').toLocaleLowerCase()));
+      const paths = selected.filter((source) => {
+        const key = source.replaceAll('/', '\\').toLocaleLowerCase();
+        if (existing.has(key)) return false;
+        existing.add(key); return true;
+      });
+      if (!paths.length) { if (selected.length) notify('所选文件已在当前任务中，可在列表恢复已移除的轨道。', 'warning'); return; }
+      if (paths.length + target.sources.length > 200) throw new Error('单个任务最多添加 200 个输入文件。');
+      const infos: MediaSourceInfo[] = [];
+      if (target.engine === 'mkvmerge') {
+        const results = await Promise.all(paths.map((source) => window.desktopApi!.inspectMedia(source)));
+        for (let index = 0; index < results.length; index++) {
+          const result = results[index];
+          if (!result.ok) throw new Error(`${paths[index].split(/[\\/]/).pop()}：${result.error}`);
+          infos.push(result.info);
+        }
+        appendTrackSources(target, infos); // Validate before committing any part of the import.
+      }
+      if (trackImports.current.get(taskId) !== token) return;
+      setTasks((current) => current.map((task) => {
+        if (task.id !== taskId || trackImports.current.get(taskId) !== token || !canEditTask(task)) return task;
+        return task.engine === 'mkvmerge' ? appendTrackSources(task, infos) : { ...task, sources: [...task.sources, ...paths] };
+      }));
+      notify(target.engine === 'mkvmerge' ? `已向当前任务添加 ${infos.reduce((sum, info) => sum + info.tracks.length, 0)} 条轨道。` : `已向合并清单添加 ${paths.length} 个片段。`);
+    } catch (error) { if (trackImports.current.get(taskId) === token) notify(`添加失败：${error instanceof Error ? error.message : String(error)}`, 'error'); }
+    finally {
+      if (trackImports.current.get(taskId) === token) {
+        pendingTrackImports.current.delete(taskId); setImportingTaskIds(new Set(pendingTrackImports.current));
+      }
+    }
+  };
+
+  const removeMergeSource = (taskId: string, index: number) => {
+    setTasks((current) => current.map((task) => task.id === taskId && task.featureId === 'video-merge' && canEditTask(task) && task.sources.length > 1
+      ? { ...task, sources: task.sources.filter((_, sourceIndex) => sourceIndex !== index) } : task));
+  };
+
   const changeAttachment = (taskId: string, attachmentKey: string, patch: Partial<MkvAttachmentOption>) => {
-    setTasks((current) => current.map((task) => task.id === taskId && task.attachmentOptions
+    setTasks((current) => current.map((task) => task.id === taskId && task.attachmentOptions && canEditTask(task)
       ? { ...task, attachmentOptions: task.attachmentOptions.map((attachment) => attachment.key === attachmentKey ? { ...attachment, ...patch } : attachment) }
       : task));
   };
@@ -344,7 +466,7 @@ export default function App() {
   const addAttachments = async (taskId: string) => {
     const selected = await window.desktopApi?.selectAttachments() ?? [];
     if (!selected.length) return;
-    setTasks((current) => current.map((task) => task.id === taskId
+    setTasks((current) => current.map((task) => task.id === taskId && canEditTask(task)
       ? { ...task, attachmentOptions: [...(task.attachmentOptions ?? []), ...selected.map((item) => createNewAttachmentOption(item.path, item.size))] }
       : task));
     notify(`已添加 ${selected.length} 个附件，执行任务时写入新 MKV。`);
@@ -359,22 +481,141 @@ export default function App() {
   };
 
   const removeNewAttachment = (taskId: string, attachmentKey: string) => {
-    setTasks((current) => current.map((task) => task.id === taskId && task.attachmentOptions
+    setTasks((current) => current.map((task) => task.id === taskId && task.attachmentOptions && canEditTask(task)
       ? { ...task, attachmentOptions: task.attachmentOptions.filter((attachment) => attachment.key !== attachmentKey) }
       : task));
   };
 
   const changeChapters = (taskId: string, chapterEditions: MkvChapterEdition[]) => {
-    setTasks((current) => current.map((task) => task.id === taskId ? { ...task, chapterEditions } : task));
+    setTasks((current) => current.map((task) => task.id === taskId && canEditTask(task) ? { ...task, chapterEditions } : task));
   };
 
-  const deleteTask = (id: string) => {
-    setTasks((current) => current.filter((task) => task.id !== id));
-    setSelectedIds((current) => {
-      const next = new Set(current);
-      next.delete(id);
-      return next;
+  const removeTasks = (ids: string[]) => {
+    const removable = tasks.filter((task) => ids.includes(task.id) && task.status !== 'running' && !submittedRef.current.has(task.id));
+    if (!removable.length) return;
+    const removed = new Set(removable.map((task) => task.id));
+    removed.forEach((id) => inspectionRequests.current.delete(id));
+    removed.forEach((id) => { trackImports.current.delete(id); pendingTrackImports.current.delete(id); });
+    removed.forEach((id) => resetRequests.current.delete(id));
+    setImportingTaskIds(new Set(pendingTrackImports.current));
+    setRemovedTasks(removable);
+    setTasks((current) => current.filter((task) => !removed.has(task.id)));
+    setSelectedIds((current) => new Set([...current].filter((id) => !removed.has(id))));
+    notify(`已移除 ${removed.size} 条任务记录，输入和输出文件均保留。`);
+  };
+
+  const deleteTask = (id: string) => removeTasks([id]);
+
+  const undoRemoval = () => {
+    const restored = removedTasks.filter((task) => !tasks.some((item) => item.id === task.id));
+    setTasks((current) => [...current, ...restored]);
+    setRemovedTasks([]); setFilter('all'); setQuery('');
+    void inspectTasks(restored.filter((task) => isMkvToolTask(task) && task.inspectionStatus !== 'ready'));
+    notify('已恢复移除的任务记录。');
+  };
+
+  const retryTasks = (ids = [...selectedIds]) => {
+    const targets = tasks.filter((task) => ids.includes(task.id) && !submittedRef.current.has(task.id) && ['failed', 'cancelled', 'paused'].includes(task.status));
+    if (!targets.length) return;
+    const targetIds = new Set(targets.map((task) => task.id));
+    setTasks((current) => current.map((task) => targetIds.has(task.id) ? retryTask(task) : task));
+    setFilter('all'); setQuery(''); setSelectedIds(targetIds);
+    void inspectTasks(targets.filter((task) => isMkvToolTask(task) && task.inspectionStatus !== 'ready'));
+    notify(`已将 ${targets.length} 个任务重新排队，点击开始执行。`);
+  };
+
+  const resetFinishedTasks = async (ids = [...selectedIds]) => {
+    if (resetPending.current || !window.desktopApi) return;
+    const targets = tasks.filter((task) => ids.includes(task.id) && task.status === 'completed' && !submittedRef.current.has(task.id));
+    if (!targets.length) return;
+    const targetIds = new Set(targets.map((task) => task.id));
+    const token = Symbol('reset'); targets.forEach((task) => resetRequests.current.set(task.id, token));
+    resetPending.current = true; setResettingTasks(true);
+    const occupied: string[] = [];
+    let snapshot = tasks;
+    try {
+      for (let attempt = 0; attempt < 1000; attempt++) {
+        const validIds = new Set([...targetIds].filter((id) => resetRequests.current.get(id) === token));
+        if (!validIds.size) return;
+        const proposed = resetCompletedTasks(snapshot, validIds, submittedRef.current, occupied).filter((task) => validIds.has(task.id));
+        const paths = proposed.flatMap(outputPaths);
+        const conflicts: string[] = [];
+        for (let offset = 0; offset < paths.length; offset += 200) conflicts.push(...await window.desktopApi.existingFiles(paths.slice(offset, offset + 200)));
+        if (conflicts.length) { occupied.push(...conflicts); continue; }
+        const pathKey = (value: string) => value.replaceAll('/', '\\').toLocaleLowerCase();
+        const checked = new Set(paths.map(pathKey));
+        let retrySnapshot: MediaTask[] | undefined;
+        let currentIds = new Set<string>();
+        // Commit only filenames checked on disk. Queue edits during IPC can reserve
+        // a different name, so synchronously reject that update and check again.
+        flushSync(() => setTasks((current) => {
+          currentIds = new Set(current.filter((task) => validIds.has(task.id) && resetRequests.current.get(task.id) === token && task.status === 'completed' && !submittedRef.current.has(task.id)).map((task) => task.id));
+          if (!currentIds.size) return current;
+          const next = resetCompletedTasks(current, currentIds, submittedRef.current, occupied);
+          if (next.filter((task) => currentIds.has(task.id)).flatMap(outputPaths).some((target) => !checked.has(pathKey(target)))) {
+            retrySnapshot = current; return current;
+          }
+          return next;
+        }));
+        if (retrySnapshot) { snapshot = retrySnapshot; continue; }
+        if (!currentIds.size) return;
+        setSelectedIds(currentIds); setFilter('all'); setQuery('');
+        const first = targets.find((task) => currentIds.has(task.id))!;
+        setSelectedFeatureId(first.featureId); openPanel(FEATURE_GUIDES[first.featureId].target);
+        void inspectTasks(targets.filter((task) => currentIds.has(task.id) && isMkvToolTask(task) && task.inspectionStatus !== 'ready'));
+        notify(`已重置 ${currentIds.size} 个任务，可继续编辑。再次导出使用新文件名，保留已有结果。`);
+        return;
+      }
+      throw new Error('同名结果过多，请先更改输出目录。');
+    } catch (error) { notify(`重置失败：${error instanceof Error ? error.message : String(error)}`, 'error'); }
+    finally { resetPending.current = false; setResettingTasks(false); }
+  };
+
+  const changeSelectedOutput = async () => {
+    if (!selectedTasks.length || selectedTasks.some((task) => !canEditTask(task))) return;
+    try {
+      const directory = await window.desktopApi?.selectOutputDirectory();
+      if (!directory) return;
+      setTasks((current) => {
+        const candidates = current.filter((task) => selectedIds.has(task.id) && canEditTask(task)).map((task) => relocateTask(task, directory));
+        const next = new Map(reserveTaskOutputs(candidates, current.filter((task) => !selectedIds.has(task.id))).map((task) => [task.id, task]));
+        return current.map((task) => next.get(task.id) ?? task);
+      });
+      notify('已更新所选任务的输出目录。');
+    } catch (error) { notify(`更改输出目录失败：${String(error)}`, 'error'); }
+  };
+
+  const changeTaskPreset = (id: string) => {
+    if (restriction || !panelFeature) return;
+    const nextPreset = getPreset(panelFeature, id);
+    setTasks((current) => {
+      const candidates = current.filter((task) => selectedIds.has(task.id) && canEditTask(task)).map((task) => {
+        const parameters = parametersForPreset(task.featureId, nextPreset.parameters, task.parameters);
+        if (task.previousOutputs?.length) { parameters.outputSuffix = task.parameters.outputSuffix; parameters.overwrite = false; }
+        const updated = { ...task, presetId: nextPreset.id, presetName: nextPreset.name, ...refreshTaskOutput(task, parameters) };
+        if (task.engine === 'mkvextract' && task.sourceInfo) {
+          const previousPaths = new Map(task.trackOptions?.map((track) => [track.key, track.outputPath]));
+          updated.trackOptions = createTrackOptions(updated, task.sourceInfo).map((track) => task.previousOutputs?.length && previousPaths.get(track.key)
+            ? { ...track, outputPath: previousPaths.get(track.key) } : track);
+          updated.outputPath = updated.trackOptions.find((track) => track.selected)?.outputPath ?? updated.outputPath;
+        }
+        return updated;
+      });
+      const next = new Map(reserveTaskOutputs(candidates, current.filter((task) => !selectedIds.has(task.id))).map((task) => [task.id, task]));
+      return current.map((task) => next.get(task.id) ?? task);
     });
+    notify('已将预设应用到所选任务。');
+  };
+
+  const moveSource = (taskId: string, index: number, direction: -1 | 1) => {
+    setTasks((current) => current.map((task) => {
+      if (task.id !== taskId || !canEditTask(task) || task.featureId !== 'video-merge') return task;
+      const nextIndex = index + direction;
+      if (nextIndex < 0 || nextIndex >= task.sources.length) return task;
+      const sources = [...task.sources];
+      [sources[index], sources[nextIndex]] = [sources[nextIndex], sources[index]];
+      return { ...task, sources };
+    }));
   };
 
   const duplicateTask = (id: string) => {
@@ -383,15 +624,17 @@ export default function App() {
     const duplicate: MediaTask = {
       ...structuredClone(source),
       id: globalThis.crypto.randomUUID(),
-      outputPath: insertCopySuffix(source.outputPath),
       status: 'queued',
       progress: 0,
       speed: undefined,
       etaSeconds: undefined,
+      error: undefined,
       createdAt: new Date().toISOString(),
     };
-    setTasks((current) => [...current, duplicate]);
+    setTasks((current) => [...current, ...reserveTaskOutputs([duplicate], current)]);
     setSelectedIds(new Set([duplicate.id]));
+    setFilter('all'); setQuery('');
+    if (isMkvToolTask(duplicate) && duplicate.inspectionStatus !== 'ready') void inspectTasks([duplicate]);
     notify('已复制任务。');
   };
 
@@ -414,18 +657,22 @@ export default function App() {
     if (!task) return;
     if (task.status === 'running' || task.status === 'queued') {
       const accepted = await window.desktopApi?.cancelTask(id);
-      if (accepted || task.status === 'queued') {
+      if (!submittedRef.current.has(id) && task.status === 'queued') {
         setTasks((current) => current.map((item) => item.id === id ? { ...item, status: 'cancelled' } : item));
-      } else {
+      } else if (!accepted) {
         notify('当前任务已经结束，无法取消。', 'warning');
+      } else {
+        notify('正在取消任务，请等待核心停止。');
       }
     }
   };
 
-  const startAll = async () => {
-    if (!queuedTasks.length || !window.desktopApi) return;
+  const startAll = async (selectedOnly = false) => {
+    const candidates = tasks.filter((task) => task.status === 'queued' && (!selectedOnly || selectedIds.has(task.id)));
+    const reason = runBlocker(candidates);
+    if (reason || !window.desktopApi || submittedRef.current.size) { if (reason) notify(reason, 'warning'); return; }
     const fallbackMessages: string[] = [];
-    const resolutions = queuedTasks.map((task) => capabilities
+    const resolutions = candidates.map((task) => capabilities
       ? resolveHardwareEncoder(task, capabilities)
       : { task });
     const blocked = resolutions.find((resolution) => resolution.error);
@@ -444,11 +691,22 @@ export default function App() {
     }
     const preparedById = new Map(prepared.map((task) => [task.id, task]));
     setTasks((current) => current.map((task) => preparedById.get(task.id) ?? task));
-    const result = await window.desktopApi.startTasks(prepared);
-    if (!result.accepted) notify(result.error ?? '无法启动任务队列', 'error');
+    submittedRef.current = new Set(prepared.map((task) => task.id));
+    setSubmittedIds(new Set(submittedRef.current));
+    try {
+      const result = await window.desktopApi.startTasks(prepared);
+      if (!result.accepted) {
+        submittedRef.current.clear(); setSubmittedIds(new Set());
+        notify(result.error ?? '无法启动任务队列', 'error');
+      }
+    } catch (error) {
+      submittedRef.current.clear(); setSubmittedIds(new Set());
+      notify(`启动失败：${String(error)}`, 'error');
+    }
   };
 
   const onDragEnter = (event: React.DragEvent) => {
+    if (!event.dataTransfer.types.includes('Files')) return;
     event.preventDefault();
     dragDepth.current += 1;
     setIsDragging(true);
@@ -469,15 +727,25 @@ export default function App() {
     addInputPaths(paths);
   };
 
-  const currentTask = tasks.find((task) => task.status === 'running') ?? tasks.find((task) => task.status === 'queued');
+  const currentTask = tasks.find((task) => task.status === 'running');
   const panelCommand = selectedTask ? buildCommandPreview(selectedTask) : undefined;
   const readyEngines = new Map(engines.map((engine) => [engine.name, engine.state === 'ready']));
   const queuedTasks = tasks.filter((task) => task.status === 'queued');
-  const canRun = queuedTasks.length > 0
-    && !tasks.some((task) => task.status === 'running')
-    && queuedTasks.every((task) => readyEngines.get(task.engine))
-    && queuedTasks.every((task) => !isMkvToolTask(task) || (task.inspectionStatus === 'ready' && selectedTrackCount(task) > 0))
-    && (!queuedTasks.some((task) => task.engine === 'ffmpeg') || capabilities?.state === 'ready');
+  function runBlocker(candidates: MediaTask[]): string | undefined {
+    if (!window.desktopApi) return '请在桌面应用中执行媒体处理。';
+    if (!hydrated) return '正在加载工作区并检测处理核心…';
+    if (submittedIds.size || tasks.some((task) => task.status === 'running')) return '队列正在运行，请等待本轮结束。';
+    if (!candidates.length) return '没有等待中的任务；失败或取消的任务可以重新排队。';
+    if (candidates.some((task) => pendingTrackImports.current.has(task.id))) return '正在添加轨道或片段，读取完成后即可开始。';
+    const missing = candidates.find((task) => !readyEngines.get(task.engine));
+    if (missing) return `缺少 ${missing.engine} 核心，请打开右上角“核心检测”查看。`;
+    if (candidates.some((task) => task.engine === 'ffmpeg') && capabilities?.state !== 'ready') return 'FFmpeg 能力检测尚未就绪，请查看核心检测。';
+    for (const task of candidates) {
+      const issue = taskIssue(task, candidates, tasks);
+      if (issue) return `${task.sources[0].split(/[\\/]/).pop()}：${issue}`;
+    }
+    return undefined;
+  }
 
   useEffect(() => {
     if (!hydrated || !window.desktopApi) return;
@@ -522,26 +790,36 @@ export default function App() {
             return <span key={name} className={ready ? 'is-ready' : ''} title={engine?.version ?? engine?.error ?? '检测中'}>{ready ? <CircleCheck size={13} /> : <CircleAlert size={13} />}{name}</span>;
           })}
         </div>
-        <button type="button" className="title-settings no-drag" title="核心与硬件检测" onClick={() => setShowDiagnostics(true)}><Settings2 size={17} /></button>
+        <button type="button" className="title-settings no-drag" title="核心与硬件检测" onClick={() => setShowDiagnostics(true)}><Settings2 size={16} /><span>核心检测</span></button>
       </header>
 
+      <div className="workspace-layout">
       <FeatureBar selected={selectedFeatureId} onSelect={selectFeature} />
+      <main ref={mainRef} className={`workspace-main feature-${selectedFeatureId}`}>
+      <section className="workspace-heading">
+        <div><h1>{feature?.name}</h1><p>{guide?.intro}</p></div>
+        <button className={`soft-button help-toggle ${showHelp ? 'is-active' : ''}`} onClick={() => setShowHelp((value) => !value)} aria-expanded={showHelp}><HelpCircle size={16} />使用说明</button>
+      </section>
+      {showHelp && guide && <div className="workflow-guide"><div><strong>{guide.steps}</strong><p>{guide.tip}</p></div><button className="text-button" onClick={() => { if (selectedTask?.featureId !== feature?.id) setSelectedIds(new Set()); openPanel(guide.target); }}>{guide.action}<ArrowRight size={14} /></button></div>}
       <CommandBar
         feature={feature}
         presetId={preset?.id}
         outputDirectory={outputDirectory}
-        taskCount={queuedTasks.length}
-        canRun={canRun}
         onPresetChange={changePreset}
         onSelectFiles={() => void selectFiles()}
         onSelectFolder={() => void selectFolder()}
         onSelectOutput={() => void selectOutput()}
-        onStartAll={() => void startAll()}
+        onResetOutput={() => setOutputDirectory('')}
+        onEditDraft={() => editDraft()}
       />
-      <CurrentTaskStrip task={currentTask} onCancel={(id) => void cancelTask(id)} />
+      {currentTask && <CurrentTaskStrip task={currentTask} onCancel={(id) => void cancelTask(id)} />}
+      <div className={`workbench-layout layout-${['mkv-workshop', 'track-extract', 'video-merge'].includes(panelFeature?.id ?? selectedFeatureId ?? '') ? 'composition' : panelFeature?.id === 'video-transcode' ? 'batch' : 'focused'}`}>
       <TaskTable
-        tasks={tasks}
+        presentation={['mkv-workshop', 'track-extract', 'video-merge'].includes(panelFeature?.id ?? selectedFeatureId ?? '') ? 'table' : 'cards'}
+        tasks={visibleTasks}
+        allTasks={tasks}
         selectedIds={selectedIds}
+        submittedIds={submittedIds}
         activeFeature={feature}
         isDragging={isDragging}
         onToggle={toggleTask}
@@ -551,10 +829,28 @@ export default function App() {
         onPreview={(id) => void previewTask(id)}
         onShowOutput={(id) => void showOutput(id)}
         onCancel={(id) => void cancelTask(id)}
+        filter={filter}
+        query={query}
+        onFilter={(value) => { setFilter(value); setSelectedIds(new Set()); }}
+        onQuery={(value) => { setQuery(value); setSelectedIds(new Set()); }}
+        runReason={runBlocker(queuedTasks)}
+        selectedRunReason={runBlocker(selectedTasks.filter((task) => task.status === 'queued'))}
+        retryCount={selectedTasks.filter((task) => !submittedIds.has(task.id) && ['failed', 'cancelled', 'paused'].includes(task.status)).length}
+        removableCount={selectedTasks.filter((task) => task.status !== 'running' && !submittedIds.has(task.id)).length}
+        onClearSelection={() => editDraft()}
+        onDeleteSelected={() => removeTasks([...selectedIds])}
+        onClearCompleted={() => removeTasks(tasks.filter((task) => task.status === 'completed').map((task) => task.id))}
+        onRetry={retryTasks}
+        onResetCompleted={(ids) => void resetFinishedTasks(ids)}
+        resettingTasks={resettingTasks}
+        onStart={(selectedOnly) => void startAll(selectedOnly)}
+        onSelectFiles={() => void selectFiles()}
+        onSelectedOutput={() => void changeSelectedOutput()}
       />
+      <div className="inspector-workspace">
       <ParameterPanel
         parameters={panelParameters}
-        modeLabel={selectedTask ? `正在编辑 ${selectedTasks.length} 个任务` : '用于之后创建的新任务'}
+        modeLabel={selectedTask ? `所选任务 · ${selectedTasks.length} 项${restriction ? ' · 只读' : ''}` : '新任务参数 · 添加文件时生效'}
         presetName={selectedTask?.presetName ?? panelPreset?.name ?? '尚未选择预设'}
         presetDescription={panelPreset?.description ?? '选择功能后显示预设说明。'}
         compatibility={panelPreset?.compatibility ?? '—'}
@@ -563,8 +859,25 @@ export default function App() {
         engine={panelFeature?.engine}
         task={selectedTask}
         multipleTasks={selectedTasks.length > 1}
+        feature={panelFeature}
+        restriction={restriction}
+        completedCount={selectedTasks.filter((task) => task.status === 'completed' && !submittedIds.has(task.id)).length}
+        onResetCompleted={() => void resetFinishedTasks()}
+        resettingTasks={resettingTasks}
+        issue={selectedTask ? (selectedTask.error ?? taskIssue(selectedTask, queuedTasks, tasks)) : undefined}
+        panelRequest={panelRequest}
+        onEditDraft={() => editDraft()}
+        onTaskPresetChange={changeTaskPreset}
+        onMoveSource={moveSource}
+        onOutputDirectory={() => void (selectedTask ? changeSelectedOutput() : selectOutput())}
+        outputDirectory={selectedTask?.outputDirectory ?? outputDirectory}
         onChange={changeParameters}
         onTrackChange={changeTrack}
+        onAddSources={(id, paths) => void addTaskSources(id, paths)}
+        onRemoveSource={removeMergeSource}
+        importingSources={!!selectedTask && importingTaskIds.has(selectedTask.id)}
+        onDraftPresetChange={changePreset}
+        onSelectFeature={selectFeature}
         onAttachmentChange={changeAttachment}
         onAddAttachments={(id) => void addAttachments(id)}
         onReplaceAttachment={(id, key) => void replaceAttachment(id, key)}
@@ -577,17 +890,22 @@ export default function App() {
         }}
         onReset={resetParameters}
       />
+      </div>
+      </div>
+      </main>
+      </div>
 
       <footer className="status-bar">
         <span><Activity size={13} />任务 {tasks.length}</span>
         <span>等待 {queuedTasks.length}</span>
         <span>完成 {tasks.filter((task) => task.status === 'completed').length}</span>
         <span className="status-spacer" />
-        <span>{hydrated ? '状态已加载并自动保存' : '正在加载工作区状态…'}</span>
+        {removedTasks.length > 0 && <button className="text-button" onClick={undoRemoval}>撤销移除 ({removedTasks.length})</button>}
+        <span>{window.desktopApi ? saveStatus : '浏览器预览 · 本地处理需桌面应用'}</span>
       </footer>
 
-      {toast && <div className={`toast toast-${toast.kind}`}>{toast.kind === 'ok' ? <CircleCheck size={17} /> : <CircleAlert size={17} />}{toast.message}</div>}
-      {showDiagnostics && <EngineDiagnostics engines={engines} capabilities={capabilities} onClose={() => setShowDiagnostics(false)} />}
+      {toast && <div role="status" aria-live="polite" className={`toast toast-${toast.kind}`}>{toast.kind === 'ok' ? <CircleCheck size={17} /> : <CircleAlert size={17} />}{toast.message}<button onClick={() => setToast(null)} aria-label="关闭提示"><X size={14} /></button></div>}
+      {showDiagnostics && <EngineDiagnostics engines={engines} capabilities={capabilities} checking={checkingEngines} onRefresh={() => void refreshEngines()} onClose={() => setShowDiagnostics(false)} />}
     </div>
   );
 }

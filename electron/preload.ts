@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('desktopApi', {
   selectOutputDirectory: (): Promise<string | null> => ipcRenderer.invoke('dialog:select-output-directory'),
   selectAttachments: (): Promise<Array<{ path: string; size: number }>> => ipcRenderer.invoke('dialog:select-attachments'),
   getPathForFile: (file: File): string => webUtils.getPathForFile(file),
+  existingFiles: (paths: string[]): Promise<string[]> => ipcRenderer.invoke('files:existing', paths),
   loadTaskState: (): Promise<unknown> => ipcRenderer.invoke('storage:load-task-state'),
   saveTaskState: (value: unknown): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('storage:save-task-state', value),
   detectEngines: (): Promise<unknown> => ipcRenderer.invoke('engines:detect'),

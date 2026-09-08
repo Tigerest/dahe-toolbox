@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createTrackOptions, extractionExtension, extractionOutputPath } from './mkv';
+import { appendTrackSources, createAttachmentOptions, createChapterEditions, createTrackOptions, extractionExtension, extractionOutputPath } from './mkv';
+import { buildMkvmergeArgs } from '../../electron/execution';
 import { FEATURES } from './features';
 import { createTasks } from './taskFactory';
 import type { MediaSourceInfo } from './types';
@@ -44,5 +45,38 @@ describe('MKV track configuration', () => {
     const options = createTrackOptions(task, [sourceInfo]);
     expect(options.every((track) => track.selected)).toBe(true);
     expect(options[2].forcedTrack).toBe(true);
+  });
+
+  it('appends external tracks without resetting existing edits, attachments or chapters', () => {
+    const feature = FEATURES.find((item) => item.id === 'mkv-workshop')!;
+    const original = createTasks({ feature, preset: feature.presets[0], inputPaths: [sourceInfo.sourcePath] })[0];
+    original.sourceInfo = [sourceInfo];
+    original.inspectionStatus = 'ready';
+    original.trackOptions = createTrackOptions(original, [sourceInfo]);
+    original.trackOptions[1] = { ...original.trackOptions[1], selected: false, name: '保留我的编辑', language: 'eng' };
+    original.attachmentOptions = createAttachmentOptions([sourceInfo]);
+    original.chapterEditions = createChapterEditions([sourceInfo]);
+    const external: MediaSourceInfo = { ...sourceInfo, sourcePath: 'D:\\外置字幕.srt', tracks: [{ ...sourceInfo.tracks[2], id: 0 }], attachments: [{ id: 0, fileName: 'font.ttf', contentType: 'font/ttf', size: 123 }] };
+    const result = appendTrackSources(original, [external]);
+    expect(result.sources).toEqual([sourceInfo.sourcePath, external.sourcePath]);
+    expect(result.trackOptions?.[1]).toEqual(original.trackOptions[1]);
+    expect(result.trackOptions?.[3]).toMatchObject({ key: '1:0', sourceIndex: 1, id: 0, selected: true });
+    expect(result.chapterEditions).toEqual(original.chapterEditions);
+    expect(result.attachmentOptions?.[0]).toMatchObject({ key: '1:0', sourceIndex: 1, selected: false });
+    const args = buildMkvmergeArgs(result);
+    expect(args).toContain(external.sourcePath);
+    expect(args).toContain('--no-attachments');
+    expect(args).toContain('--no-audio');
+    expect(original.sources).toHaveLength(1);
+  });
+
+  it('deduplicates appended sources and refuses additions to extraction tasks', () => {
+    const feature = FEATURES.find((item) => item.id === 'mkv-workshop')!;
+    const original = createTasks({ feature, preset: feature.presets[0], inputPaths: [sourceInfo.sourcePath] })[0];
+    original.sourceInfo = [sourceInfo]; original.trackOptions = createTrackOptions(original, [sourceInfo]); original.inspectionStatus = 'ready';
+    expect(appendTrackSources(original, [{ ...sourceInfo, sourcePath: sourceInfo.sourcePath.toLowerCase() }]).sources).toHaveLength(1);
+    const added = { ...sourceInfo, sourcePath: 'D:\\other.mkv' };
+    expect(appendTrackSources(original, [added, added]).sources).toHaveLength(2);
+    expect(() => appendTrackSources({ ...original, engine: 'mkvextract' }, [added])).toThrow('MKV 封装');
   });
 });

@@ -15,7 +15,7 @@ function run(command, args) {
     child.stdout.on('data', (chunk) => { stdout += chunk.toString('utf8'); });
     child.stderr.on('data', (chunk) => { stderr += chunk.toString('utf8'); });
     child.once('error', reject);
-    child.once('exit', (code) => code === 0 ? resolve({ stdout, stderr }) : reject(new Error(stderr || `${command} 退出码 ${code}`)));
+    child.once('close', (code) => code === 0 ? resolve({ stdout, stderr }) : reject(new Error(stderr || `${command} 退出码 ${code}`)));
   });
 }
 

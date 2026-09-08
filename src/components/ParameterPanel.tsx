@@ -1,14 +1,31 @@
-import { Check, ChevronDown, ChevronUp, Clipboard, Info, RotateCcw } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
-import type { MediaTask, MkvAttachmentOption, MkvChapterEdition, MkvTrackOption, TaskEngine, TaskParameters } from '../domain/types';
+import { ArrowDown, ArrowRight, ArrowUp, Check, ChevronDown, ChevronUp, Clipboard, FolderOutput, Info, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { cloneElement, isValidElement, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import type { FeatureDefinition, FeatureId, MediaTask, MkvAttachmentOption, MkvChapterEdition, MkvTrackOption, TaskEngine, TaskParameters } from '../domain/types';
+import { FEATURE_GUIDES, type ParameterTab } from '../domain/featureGuides';
+import { filenameOf } from '../domain/taskFactory';
 import type { ResourceView } from '../domain/windowSizing';
 import { TrackInspector } from './TrackInspector';
+import { PanelResizeHandle } from './PanelResizeHandle';
+import { PresetChoices, TimeEditor } from './FeatureControls';
 
-type ParameterTab = 'preset' | 'input' | 'video' | 'audio' | 'subtitle' | 'filter' | 'output' | 'advanced';
+const heightStorageKey = 'dahe.editor-heights.v1';
+function readEditorHeights(): Record<string, number> {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(heightStorageKey) ?? '{}');
+    return saved && typeof saved === 'object' && !Array.isArray(saved)
+      ? Object.fromEntries(Object.entries(saved).filter(([, value]) => typeof value === 'number' && Number.isFinite(value) && value >= 300)) : {};
+  } catch { return {}; }
+}
+
+const editorTitles: Record<FeatureId, string> = {
+  'video-transcode': '编码与画质', 'lossless-trim': '片段剪辑', 'video-merge': '片段编排',
+  'audio-tools': '音频处理', 'subtitle-watermark': '字幕保留', 'mkv-workshop': 'MKV 资源编辑',
+  'track-extract': '轨道导出', 'gif-image': '画面导出',
+};
 
 const tabs: Array<{ id: ParameterTab; label: string }> = [
-  { id: 'preset', label: '预设' },
-  { id: 'input', label: '输入 / 轨道' },
+  { id: 'preset', label: '概览 / 预设' },
+  { id: 'input', label: '输入 / 剪辑' },
   { id: 'video', label: '视频' },
   { id: 'audio', label: '音频' },
   { id: 'subtitle', label: '字幕' },
@@ -25,14 +42,15 @@ interface FieldProps {
 }
 
 function Field({ label, description, children, wide }: FieldProps) {
+  const id = useId();
   return (
     <div className={`parameter-field ${wide ? 'is-wide' : ''}`}>
       <div className="field-heading">
-        <label>{label}</label>
+        <label htmlFor={id}>{label}</label>
         <span className="help-dot" title={description}><Info size={13} /></span>
       </div>
-      {children}
-      <small>{description}</small>
+      {isValidElement<{ id?: string; 'aria-describedby'?: string }>(children) && ['input', 'select'].includes(String(children.type)) ? cloneElement(children, { id, 'aria-describedby': `${id}-help` }) : children}
+      <small id={`${id}-help`}>{description}</small>
     </div>
   );
 }
@@ -48,6 +66,23 @@ interface ParameterPanelProps {
   engine?: TaskEngine;
   task?: MediaTask;
   multipleTasks: boolean;
+  feature?: FeatureDefinition;
+  restriction?: string;
+  completedCount: number;
+  resettingTasks: boolean;
+  onResetCompleted: () => void;
+  issue?: string;
+  panelRequest: { tab: ParameterTab; sequence: number; reveal?: boolean };
+  outputDirectory: string;
+  onEditDraft: () => void;
+  onTaskPresetChange: (id: string) => void;
+  onDraftPresetChange: (id: string) => void;
+  onSelectFeature: (id: FeatureId) => void;
+  onAddSources: (taskId: string, paths?: string[]) => void;
+  onRemoveSource: (taskId: string, index: number) => void;
+  importingSources: boolean;
+  onMoveSource: (taskId: string, index: number, direction: -1 | 1) => void;
+  onOutputDirectory: () => void;
   onChange: (patch: Partial<TaskParameters>) => void;
   onTrackChange: (taskId: string, trackKey: string, patch: Partial<MkvTrackOption>) => void;
   onAttachmentChange: (taskId: string, attachmentKey: string, patch: Partial<MkvAttachmentOption>) => void;
@@ -71,6 +106,8 @@ export function ParameterPanel({
   engine,
   task,
   multipleTasks,
+  feature, restriction, completedCount, resettingTasks, onResetCompleted, issue, panelRequest, outputDirectory, onEditDraft, onTaskPresetChange, onMoveSource, onOutputDirectory,
+  onDraftPresetChange, onSelectFeature, onAddSources, onRemoveSource, importingSources,
   onChange,
   onTrackChange,
   onAttachmentChange,
@@ -86,33 +123,81 @@ export function ParameterPanel({
   const [collapsed, setCollapsed] = useState(false);
   const [copied, setCopied] = useState(false);
   const [resourceView, setResourceView] = useState<ResourceView>('tracks');
+  const [copyError, setCopyError] = useState(false);
+  const panelRef = useRef<HTMLElement>(null);
+  const guide = feature ? FEATURE_GUIDES[feature.id] : undefined;
+  const [heights, setHeights] = useState(readEditorHeights);
+  const [viewportHeight, setViewportHeight] = useState(window.innerHeight);
+  const featureId = feature?.id ?? 'video-transcode';
+  const composition = ['mkv-workshop', 'track-extract', 'video-merge'].includes(featureId);
+  const maximumHeight = Math.max(600, viewportHeight - 150);
+  const defaultHeight = Math.max(composition ? 380 : 440, viewportHeight - (composition ? 580 : 375));
+  const editorHeight = Math.min(maximumHeight, Math.max(300, heights[featureId] ?? defaultHeight));
+  const resetHeight = () => setHeights((current) => { const next = { ...current }; delete next[featureId]; return next; });
+  useEffect(() => {
+    const resize = () => setViewportHeight(window.innerHeight);
+    window.addEventListener('resize', resize); return () => window.removeEventListener('resize', resize);
+  }, []);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { try { localStorage.setItem(heightStorageKey, JSON.stringify(heights)); } catch { /* Layout remains usable without storage. */ } }, 200);
+    return () => window.clearTimeout(timer);
+  }, [heights]);
+
+  useEffect(() => {
+    setActiveTab(panelRequest.tab); setCollapsed(false);
+    if (panelRequest.reveal) {
+      const frame = requestAnimationFrame(() => panelRef.current?.scrollIntoView({ block: 'nearest' }));
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [panelRequest]);
+  useEffect(() => {
+    setResourceView('tracks');
+    if (feature) { setActiveTab(FEATURE_GUIDES[feature.id].target); setCollapsed(false); }
+  }, [task?.id, feature?.id]);
 
   useEffect(() => setCopied(false), [commandPreview]);
   const activeEngine = task?.engine ?? engine;
   const mkvToolMode = activeEngine === 'mkvmerge' || activeEngine === 'mkvextract';
-  const visibleTabs = mkvToolMode ? tabs.filter((tab) => ['preset', 'input', 'output', 'advanced'].includes(tab.id)) : tabs;
+  const visibleTabs = tabs.filter((tab) => {
+    if (mkvToolMode) return ['preset', 'input', 'output', 'advanced'].includes(tab.id);
+    if (feature?.id === 'audio-tools') return !['video', 'subtitle', 'filter'].includes(tab.id);
+    if (['gif-image', 'subtitle-watermark', 'video-merge'].includes(featureId)) return ['preset', 'input', 'output', 'advanced', ...(featureId === 'subtitle-watermark' ? ['subtitle'] : [])].includes(tab.id);
+    if (featureId === 'lossless-trim') return !['filter'].includes(tab.id);
+    return true;
+  });
   useEffect(() => {
-    if (mkvToolMode && !['preset', 'input', 'output', 'advanced'].includes(activeTab)) setActiveTab('input');
-  }, [activeTab, mkvToolMode]);
+    if (!visibleTabs.some((tab) => tab.id === activeTab)) setActiveTab(guide?.target ?? 'preset');
+  }, [activeTab, feature?.id, mkvToolMode]);
   const effectiveResourceView = activeEngine === 'mkvextract' ? 'tracks' : resourceView;
   const resourceEditor = activeTab === 'input' && activeEngine === 'mkvmerge' && effectiveResourceView !== 'tracks';
   useEffect(() => {
-    onLayoutChange({ resourceView: effectiveResourceView, panelExpanded: !collapsed, mkvEditor: mkvToolMode && activeTab === 'input' });
+    onLayoutChange({ resourceView: mkvToolMode && activeTab === 'input' ? effectiveResourceView : 'tracks', panelExpanded: !collapsed, mkvEditor: mkvToolMode && activeTab === 'input' });
   }, [activeTab, collapsed, effectiveResourceView, mkvToolMode, onLayoutChange]);
 
   const copyCommand = async () => {
     if (!commandPreview) return;
-    await navigator.clipboard.writeText(commandPreview);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1200);
+    try {
+      await navigator.clipboard.writeText(commandPreview);
+      setCopied(true); setCopyError(false);
+      window.setTimeout(() => setCopied(false), 1200);
+    } catch { setCopyError(true); }
   };
 
   return (
-    <section className={`parameter-panel ${collapsed ? 'is-collapsed' : ''} ${resourceEditor ? 'is-resource-editor' : ''}`}>
+    <>
+    {!collapsed && <PanelResizeHandle height={editorHeight} minimum={300} maximum={maximumHeight} onChange={(height) => {
+      setHeights((current) => ({ ...current, [featureId]: height }));
+      if (composition) requestAnimationFrame(() => panelRef.current?.closest('.workspace-main')?.scrollBy({ top: height - editorHeight }));
+    }} onReset={resetHeight} />}
+    <section ref={panelRef} data-feature={featureId} style={{ height: collapsed ? 90 : editorHeight, flexBasis: collapsed ? 90 : editorHeight }} className={`parameter-panel ${collapsed ? 'is-collapsed' : ''} ${resourceEditor ? 'is-resource-editor' : ''}`}>
+      <div className={`parameter-scope ${task ? 'is-task' : ''}`}>
+        <div><span>{modeLabel}</span><strong title={task?.sources.join('\n')}>{task ? `${task.featureName} · ${filenameOf(task.sources[0])}${multipleTasks ? ' 等' : ''}` : feature?.name}</strong></div>
+        {task && <button className="text-button" onClick={onEditDraft}>返回新任务参数<ArrowRight size={14} /></button>}
+      </div>
       <div className="parameter-tabs">
         <div className="parameter-mode">
-          <small>{modeLabel}</small>
-          <strong>{presetName}</strong>
+          <strong>{editorTitles[featureId]}</strong>
+          <small>{restriction ? '查看执行参数' : task ? '修改即时保存到所选任务' : '只影响之后添加的文件'}</small>
         </div>
         <div className="tabs-scroll">
           {visibleTabs.map((tab) => (
@@ -120,54 +205,69 @@ export function ParameterPanel({
               type="button"
               key={tab.id}
               className={activeTab === tab.id ? 'is-active' : ''}
+              aria-pressed={activeTab === tab.id}
               onClick={() => { setActiveTab(tab.id); setCollapsed(false); }}
             >
-              {tab.id === 'input' && mkvToolMode ? '输入 / 资源' : tab.label}
+              {tab.id === 'input' && mkvToolMode ? '输入 / 资源' : tab.id === 'input' && featureId === 'video-merge' ? '输入 / 顺序' : tab.id === 'input' && featureId === 'lossless-trim' ? '剪辑范围' : tab.id === 'input' && featureId === 'gif-image' ? '画面与尺寸' : tab.label}
             </button>
           ))}
         </div>
-        <button type="button" className="panel-icon-button" onClick={onReset} title="恢复当前预设">
+        <button type="button" className="panel-icon-button" onClick={onReset} disabled={!!restriction} title="恢复当前预设" aria-label="恢复当前预设参数">
           <RotateCcw size={15} />
         </button>
-        <button type="button" className="panel-icon-button" onClick={() => setCollapsed((value) => !value)} title={collapsed ? '展开参数区' : '收起参数区'}>
+        <button type="button" className="panel-icon-button" onClick={() => setCollapsed((value) => !value)} title={collapsed ? '展开参数区' : '收起参数区'} aria-expanded={!collapsed} aria-label={collapsed ? '展开参数区' : '收起参数区'}>
           {collapsed ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
         </button>
       </div>
 
       {!collapsed && (
         <div className="parameter-content" key={activeTab}>
+          {restriction && <div className="parameter-notice completed-edit-notice"><Info size={15} /><span>{restriction}</span>{completedCount > 0 && <button className="soft-button" disabled={resettingTasks} onClick={onResetCompleted}><RotateCcw size={14} />{resettingTasks ? '正在检查输出文件…' : `重置并编辑${completedCount > 1 ? ` (${completedCount})` : ''}`}</button>}</div>}
+          {!restriction && multipleTasks && <div className="parameter-notice"><Info size={15} />显示第一个所选任务的参数；只把你修改的字段应用到全部所选任务。</div>}
+          {issue && <div className="parameter-notice is-warning" role="status"><Info size={15} /><span>{issue}</span></div>}
+          {copyError && <div className="parameter-notice">复制失败，请选中下方命令手动复制。</div>}
+          <fieldset className="parameter-fields" disabled={!!restriction && !(mkvToolMode && activeTab === 'input')}>
+          {feature && activeTab === guide?.target && feature.presets.length > 1 && !mkvToolMode && <PresetChoices feature={feature} presetName={presetName} onSelect={task ? onTaskPresetChange : onDraftPresetChange} />}
           {activeTab === 'preset' && (
             <div className="preset-overview">
               <div className="preset-card primary-preset-card">
                 <small>当前预设</small>
                 <h3>{presetName}</h3>
+                {task && feature && <label className="task-preset-picker">为所选任务更换预设<select aria-label="所选任务预设" value={task.presetId} onChange={(event) => onTaskPresetChange(event.target.value)}>{feature.presets.map((preset) => <option value={preset.id} key={preset.id}>{preset.name}</option>)}</select></label>}
                 <p>{presetDescription}</p>
                 <span>适用范围：{compatibility}</span>
               </div>
               <div className="impact-card">
-                <span><small>画质倾向</small><b>{parameters.videoCodec === 'copy' ? '保持原始' : parameters.quality <= 20 ? '很高' : parameters.quality <= 25 ? '均衡' : '节省体积'}</b></span>
-                <span><small>处理方式</small><b>{parameters.videoCodec === 'copy' ? '流复制' : '重新编码'}</b></span>
+                <span><small>{parameters.videoCodec === 'disable' ? '音频编码' : '画质倾向'}</small><b>{parameters.videoCodec === 'disable' ? parameters.audioCodec.toUpperCase() : parameters.videoCodec === 'copy' ? '保持原始' : parameters.quality <= 20 ? '很高' : parameters.quality <= 25 ? '均衡' : '节省体积'}</b></span>
+                <span><small>处理方式</small><b>{mkvToolMode || parameters.videoCodec === 'copy' ? '无损流复制' : '重新编码'}</b></span>
                 <span><small>输出格式</small><b>{parameters.outputFormat.toUpperCase()}</b></span>
-                <span><small>覆盖源文件</small><b>{parameters.overwrite ? '允许' : '禁止'}</b></span>
+                <span><small>覆盖已有输出</small><b>{parameters.overwrite ? '允许' : '禁止'}</b></span>
               </div>
               <div className="preset-tip">
                 <Info size={18} />
                 <div>
-                  <strong>预设会在创建任务时生成独立快照</strong>
-                  <p>之后切换或修改当前预设，不会改变已经加入列表的任务。</p>
+                  <strong>{guide?.steps}</strong>
+                  <p>{guide?.tip}</p>
+                  <button className="text-button" onClick={() => setActiveTab(guide?.target ?? 'input')}>{guide?.action}<ArrowRight size={14} /></button>
                 </div>
               </div>
             </div>
           )}
 
           {activeTab === 'input' && (
-            mkvToolMode ? (
+            <>
+            {!mkvToolMode && task && <div className="input-source-list"><div className="input-source-heading"><strong>{feature?.id === 'video-merge' ? '合并顺序' : '输入文件'} · {task.sources.length} 个</strong><span>{feature?.id === 'video-merge' ? '按下列顺序从上到下连接，使用箭头调整。' : '输入文件保持不变，处理结果写入输出目录。'}</span></div>{task.sources.map((source, index) => <div key={`${index}:${source}`} className="input-source-row"><span>{String(index + 1).padStart(2, '0')}</span><b title={source}>{filenameOf(source)}</b><small title={source}>{source}</small>{feature?.id === 'video-merge' && !multipleTasks && <><button disabled={index === 0} onClick={() => onMoveSource(task.id, index, -1)} aria-label={`上移 ${filenameOf(source)}`} title="向前移动"><ArrowUp size={14} /></button><button disabled={index === task.sources.length - 1} onClick={() => onMoveSource(task.id, index, 1)} aria-label={`下移 ${filenameOf(source)}`} title="向后移动"><ArrowDown size={14} /></button><button disabled={task.sources.length < 2} onClick={() => onRemoveSource(task.id, index)} aria-label={`移除片段 ${filenameOf(source)}`} title="从合并清单移除"><Trash2 size={14} /></button></>}</div>)}</div>}
+            {featureId === 'video-merge' && <div className="merge-workflow-note"><div><strong>{task ? `${task.sources.length} 个片段 → 1 个输出视频` : '先添加需要连接的片段'}</strong><p>按上方清单顺序依次播放。所有片段需具有相同的编码、尺寸、帧率和音频参数。</p></div><button type="button" className="soft-button" disabled={!task || multipleTasks || importingSources} onClick={() => task && onAddSources(task.id)}><Plus size={15} />{importingSources ? '正在添加…' : '添加片段到此任务'}</button></div>}
+            {mkvToolMode ? (
               <TrackInspector
                 task={task}
                 multipleTasks={multipleTasks}
+                readOnly={!!restriction}
                 view={effectiveResourceView}
                 onViewChange={setResourceView}
                 onChange={onTrackChange}
+                onAddTracks={onAddSources}
+                addingTracks={importingSources}
                 onAttachmentChange={onAttachmentChange}
                 onAddAttachments={onAddAttachments}
                 onReplaceAttachment={onReplaceAttachment}
@@ -175,7 +275,7 @@ export function ParameterPanel({
                 onChaptersChange={onChaptersChange}
                 onRetry={onRetryInspection}
               />
-            ) : <div className="parameter-grid">
+            ) : ['lossless-trim', 'gif-image'].includes(featureId) ? <TimeEditor parameters={parameters} imageMode={featureId === 'gif-image'} onChange={onChange} /> : featureId === 'video-merge' ? null : <div className="parameter-grid">
               <Field label="硬件解码" description="自动尝试使用显卡解码输入视频；不支持时由核心回退到软件解码。">
                 <select value={parameters.hardwareDecode} onChange={(event) => onChange({ hardwareDecode: event.target.value as TaskParameters['hardwareDecode'] })}>
                   <option value="auto">自动检测</option>
@@ -191,13 +291,14 @@ export function ParameterPanel({
               <Field label="保留文件时间" description="任务成功后将源文件的修改时间复制到输出文件。">
                 <label className="switch-row"><input type="checkbox" checked={parameters.preserveTimestamp} onChange={(event) => onChange({ preserveTimestamp: event.target.checked })} /><span />{parameters.preserveTimestamp ? '开启' : '关闭'}</label>
               </Field>
-            </div>
+            </div>}
+            </>
           )}
 
           {activeTab === 'video' && (
             <div className="parameter-grid">
               <Field label="视频编码器" description="复制流速度最快；软件编码兼容性稳定；硬件编码速度更快。">
-                <select value={parameters.videoCodec} onChange={(event) => onChange({ videoCodec: event.target.value })}>
+                <select value={parameters.videoCodec} onChange={(event) => onChange({ videoCodec: event.target.value, ...(['copy', 'disable'].includes(event.target.value) ? { deinterlace: false } : {}) })}>
                   <option value="copy">不重新编码</option>
                   <option value="disable">不输出视频</option>
                   <option value="libx264">H.264 / x264</option>
@@ -260,11 +361,13 @@ export function ParameterPanel({
           )}
 
           {activeTab === 'audio' && (
+            <>
+            {featureId === 'audio-tools' && <div className="parameter-notice"><Info size={15} /><div><strong>{parameters.outputFormat === 'mka' ? '导出全部音轨到一个 MKA 文件' : '导出输入文件的第一条音轨'}</strong><div>FLAC、MP3、WAV 每个文件保存一条音轨。需要指定其他 MKV 音轨时，先使用轨道提取，再转换格式。</div><button type="button" className="text-button" onClick={() => onSelectFeature('track-extract')}>前往轨道提取<ArrowRight size={13} /></button></div></div>}
             <div className="parameter-grid">
               <Field label="音频编码器" description="复制流不会损失音质；AAC兼容性好；FLAC适合无损保存。">
-                <select value={parameters.audioCodec} onChange={(event) => onChange({ audioCodec: event.target.value })}>
+                <select value={parameters.audioCodec} onChange={(event) => onChange({ audioCodec: event.target.value, ...(['copy', 'disable'].includes(event.target.value) ? { audioNormalize: false } : {}), ...(featureId === 'audio-tools' ? { outputFormat: ({ flac: 'flac', libmp3lame: 'mp3', pcm_s16le: 'wav' } as Record<string, string>)[event.target.value] ?? 'mka', videoCodec: 'disable', subtitleMode: 'disable' } : {}) })}>
                   <option value="copy">不重新编码</option>
-                  <option value="disable">不输出音频</option>
+                  {featureId !== 'audio-tools' && <option value="disable">不输出音频</option>}
                   <option value="aac">AAC</option>
                   <option value="libopus">Opus</option>
                   <option value="libmp3lame">MP3</option>
@@ -296,20 +399,21 @@ export function ParameterPanel({
                 <label className="switch-row"><input type="checkbox" disabled={['copy', 'disable'].includes(parameters.audioCodec)} checked={parameters.audioNormalize} onChange={(event) => onChange({ audioNormalize: event.target.checked })} /><span />{parameters.audioNormalize ? '开启' : '关闭'}</label>
               </Field>
             </div>
+            </>
           )}
 
           {activeTab === 'subtitle' && (
             <div className="parameter-grid">
-              <Field label="字幕处理" description="软字幕可以开关；烧录字幕兼容所有播放器，但必须重新编码视频。">
+              <Field label="字幕处理" description="软字幕可在播放器中开关；当前版本支持保留或移除字幕，不支持烧录。">
                 <select value={parameters.subtitleMode} onChange={(event) => onChange({ subtitleMode: event.target.value as TaskParameters['subtitleMode'] })}>
                   <option value="copy">保留为软字幕</option>
-                  <option value="burn">烧录到画面</option>
+                  <option value="burn" disabled>烧录到画面（暂未支持）</option>
                   <option value="disable">不输出字幕</option>
                 </select>
               </Field>
               <div className="empty-parameter-note">
                 <Info size={18} />
-                <div><strong>轨道语言、名称、默认和强制标记</strong><p>添加文件并读取媒体轨道后，在“输入 / 轨道”页逐轨设置。</p></div>
+                <div><strong>添加外置字幕或设置轨道语言</strong><p>使用 MKV 资源编辑，可追加 SRT、ASS 字幕，设置名称、语言和默认轨道。当前页用于批量保留视频内已有的字幕。</p><button type="button" className="text-button" onClick={() => onSelectFeature('mkv-workshop')}>打开 MKV 封装编辑<ArrowRight size={14} /></button></div>
               </div>
             </div>
           )}
@@ -321,13 +425,15 @@ export function ParameterPanel({
               </Field>
               <div className="empty-parameter-note">
                 <Info size={18} />
-                <div><strong>滤镜链编辑器将在这里展开</strong><p>裁剪、旋转、缩放、水印、字幕和色调映射将按照正确顺序组合。</p></div>
+                <div><strong>尺寸与帧率在“视频”中调整</strong><p>流复制模式无法使用画面滤镜，请先选择视频编码器。可视化裁剪、旋转、水印和色调映射暂未提供。</p></div>
               </div>
             </div>
           )}
 
           {activeTab === 'output' && (
-            mkvToolMode ? <div className="parameter-grid">
+            <>
+            <div className="panel-output-location"><FolderOutput size={18} /><div><strong>{task ? '所选任务输出目录' : '新任务输出目录'}</strong><span title={outputDirectory}>{outputDirectory || '源文件所在目录'}</span></div><button className="soft-button" onClick={onOutputDirectory}>更改目录</button></div>
+            {mkvToolMode ? <div className="parameter-grid">
               {activeEngine === 'mkvmerge' && (
                 <Field label="MKV 文件名后缀" description="添加到第一个输入文件名之后；MKV 封装固定输出 .mkv 容器。">
                   <input value={parameters.outputSuffix} placeholder="例如 _muxed" onChange={(event) => onChange({ outputSuffix: event.target.value })} />
@@ -345,9 +451,8 @@ export function ParameterPanel({
               </div>
             </div> : <div className="parameter-grid">
               <Field label="输出格式" description="容器决定可容纳的音视频和字幕类型；MKV最灵活，MP4兼容性最好。">
-                <select value={parameters.outputFormat} onChange={(event) => onChange({ outputFormat: event.target.value })}>
-                  {['mp4', 'mkv', 'mka', 'mks', 'mov', 'webm', 'avi', 'flac', 'mp3', 'wav', 'gif', 'jpg'].map((value) => <option key={value} value={value}>{value.toUpperCase()}</option>)}
-                  <option value="source">跟随源格式</option>
+                <select value={parameters.outputFormat} onChange={(event) => onChange({ outputFormat: event.target.value, ...(featureId === 'audio-tools' ? { audioCodec: ({ flac: 'flac', mp3: 'libmp3lame', wav: 'pcm_s16le', mka: 'copy' } as Record<string, string>)[event.target.value], videoCodec: 'disable', subtitleMode: 'disable', ...(event.target.value === 'mka' ? { audioNormalize: false } : {}) } : {}) })}>
+                  {(featureId === 'gif-image' ? [parameters.outputFormat] : featureId === 'audio-tools' ? ['flac', 'mp3', 'wav', 'mka'] : featureId === 'subtitle-watermark' ? ['mkv'] : ['mp4', 'mkv', 'mov', 'webm', 'avi', 'source']).map((value) => <option key={value} value={value}>{value === 'source' ? '跟随源格式' : value.toUpperCase()}</option>)}
                 </select>
               </Field>
               <Field label="文件名后缀" description="添加到源文件名之后，能够避免与源文件同名。">
@@ -356,7 +461,8 @@ export function ParameterPanel({
               <Field label="允许覆盖" description="关闭时FFmpeg会在目标已存在时停止，避免误删原文件或已有输出。">
                 <label className="switch-row"><input type="checkbox" checked={parameters.overwrite} onChange={(event) => onChange({ overwrite: event.target.checked })} /><span />{parameters.overwrite ? '允许覆盖' : '安全模式'}</label>
               </Field>
-            </div>
+            </div>}
+            </>
           )}
 
           {activeTab === 'advanced' && (
@@ -390,8 +496,10 @@ export function ParameterPanel({
               </div>
             </div>
           )}
+          </fieldset>
         </div>
       )}
     </section>
+    </>
   );
 }

@@ -19,6 +19,22 @@ const task: ExecutionTask = {
 };
 
 describe('execution argument construction', () => {
+  it('exports one audio stream to single-track formats and excludes subtitles from old audio presets', () => {
+    const args = buildFfmpegArgs({ ...task, featureId: 'audio-tools', parameters: { ...task.parameters, outputFormat: 'flac', audioCodec: 'flac', videoCodec: 'disable' } });
+    expect(args.slice(args.indexOf('-map'), args.indexOf('-map') + 2)).toEqual(['-map', '0:a:0']);
+    expect(args).not.toContain('0:s?');
+    expect(args).toContain('-sn');
+    const multi = buildFfmpegArgs({ ...task, featureId: 'audio-tools', parameters: { ...task.parameters, outputFormat: 'mka', audioCodec: 'copy', videoCodec: 'disable' } });
+    expect(multi).toContain('0:a');
+  });
+
+  it('keeps only the first video stream for GIF and image exports even with legacy subtitle settings', () => {
+    const args = buildFfmpegArgs({ ...task, featureId: 'gif-image', parameters: { ...task.parameters, outputFormat: 'gif', videoCodec: 'gif' } });
+    expect(args.slice(args.indexOf('-map'), args.indexOf('-map') + 2)).toEqual(['-map', '0:V:0']);
+    expect(args).not.toContain('0:a?');
+    expect(args).toContain('-an');
+    expect(args).toContain('-sn');
+  });
   it('parses quoted custom parameters without invoking a shell', () => {
     expect(parseArgumentString('-metadata title="My Video" -movflags +faststart')).toEqual([
       '-metadata', 'title=My Video', '-movflags', '+faststart',

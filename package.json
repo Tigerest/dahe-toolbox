@@ -1,6 +1,6 @@
 {
   "name": "dahe-toolbox",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "private": true,
   "author": "大河工具箱项目",
   "description": "大河工具箱：面向 FFmpeg 与 MKVToolNix 的现代任务式桌面 GUI",
@@ -15,6 +15,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --exclude dist-electron/** --exclude dist/** --exclude release/**",
     "test:integration": "npm run build:electron && node scripts/smoke-execution.mjs",
+    "test:ui": "npm run build && node scripts/ui-workflow-check.mjs",
     "test:watch": "vitest",
     "start": "electron .",
     "pack": "npm run build && electron-builder --dir",

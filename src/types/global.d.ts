@@ -16,6 +16,7 @@ declare global {
     selectOutputDirectory(): Promise<string | null>;
     selectAttachments(): Promise<Array<{ path: string; size: number }>>;
     getPathForFile(file: File): string;
+    existingFiles(paths: string[]): Promise<string[]>;
     loadTaskState(): Promise<unknown>;
     saveTaskState(value: unknown): Promise<{ ok: boolean; error?: string }>;
     detectEngines(): Promise<DesktopEngineStatus[]>;

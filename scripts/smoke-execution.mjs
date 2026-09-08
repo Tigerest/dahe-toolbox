@@ -24,7 +24,7 @@ function run(command, args, timeoutMs = 30_000) {
     }, timeoutMs);
     child.stderr.on('data', (chunk) => { stderr = `${stderr}${chunk.toString('utf8')}`.slice(-16_384); });
     child.once('error', (error) => { clearTimeout(timer); reject(error); });
-    child.once('exit', (code) => {
+    child.once('close', (code) => {
       clearTimeout(timer);
       if (code === 0) resolve();
       else reject(new Error(stderr || `${command} 退出码 ${code}`));
@@ -146,6 +146,13 @@ try {
   });
   const audioStat = await stat(audioOutput);
   if (audioStat.size <= 0) throw new Error('全部音轨提取没有生成有效 MKA');
+  for (const [format, codec] of [['flac', 'flac'], ['mp3', 'libmp3lame']]) {
+    const audioPath = path.join(temporaryRoot, `single-audio.${format}`);
+    await execute({ ...baseTask, id: `smoke-${format}`, featureId: 'audio-tools', outputPath: audioPath,
+      parameters: parameters({ outputFormat: format, audioCodec: codec, videoCodec: 'disable', subtitleMode: 'copy' }) });
+    const audioInfo = await inspectWithMkvmerge(mkvmerge, audioPath, mkvextract);
+    if (audioInfo.tracks.length !== 1 || audioInfo.tracks[0].type !== 'audio') throw new Error(`${format} 应仅输出第一条音轨`);
+  }
 
   const selectedSourceTracks = sourceInfo.tracks.map((track) => ({
     ...track,
@@ -228,7 +235,7 @@ try {
   await execute({
     ...baseTask,
     id: 'smoke-gif', featureId: 'gif-image', outputPath: gifOutput,
-    parameters: parameters({ outputFormat: 'gif', videoCodec: 'gif', audioCodec: 'disable', subtitleMode: 'disable', resolution: '160:-2', framerate: '10', pixelFormat: 'source' }),
+    parameters: parameters({ outputFormat: 'gif', videoCodec: 'gif', audioCodec: 'disable', subtitleMode: 'copy', resolution: '160:-2', framerate: '10', pixelFormat: 'source' }),
   });
   const gifStat = await stat(gifOutput);
   if (gifStat.size <= 0) throw new Error('GIF 任务没有生成有效输出');

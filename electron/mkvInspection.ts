@@ -243,7 +243,7 @@ async function extractChapterXml(mkvextract: string, sourcePath: string): Promis
       }, 15000);
       child.stderr.on('data', (chunk: Buffer) => { stderr = `${stderr}${chunk.toString('utf8')}`.slice(-128 * 1024); });
       child.once('error', (error) => finish(() => reject(new Error(`无法启动 mkvextract：${error.message}`))));
-      child.once('exit', (code) => finish(() => code === 0
+      child.once('close', (code) => finish(() => code === 0
         ? resolve()
         : reject(new Error((stderr.trim() || `mkvextract 章节导出失败，退出码 ${code ?? 'unknown'}`).slice(0, 2000)))));
     });
@@ -282,7 +282,8 @@ export async function inspectWithMkvmerge(mkvmerge: string, sourcePath: string, 
       if (stderr.length <= 128 * 1024) stderr += chunk.toString('utf8');
     });
     child.once('error', (error) => finish(() => reject(new Error(`无法启动 mkvmerge：${error.message}`))));
-    child.once('exit', (code) => finish(() => {
+    // `exit` can precede the last stdout chunk, especially on busy Windows hosts.
+    child.once('close', (code) => finish(() => {
       if (code !== 0) {
         reject(new Error((stderr.trim() || `mkvmerge 识别失败，退出码 ${code ?? 'unknown'}`).slice(0, 2000)));
         return;

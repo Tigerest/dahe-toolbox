@@ -250,13 +250,17 @@ export function buildFfmpegArgs(task: ExecutionTask, concatListPath?: string): s
   else for (const source of task.sources) args.push('-i', source);
 
   args.push(...trimEndArgs(p.trimStart, p.trimEnd));
-  if (task.featureId === 'mkv-workshop') {
+  if (task.featureId === 'audio-tools') {
+    args.push('-map', p.outputFormat === 'mka' ? '0:a' : '0:a:0');
+  } else if (task.featureId === 'gif-image') {
+    args.push('-map', '0:V:0');
+  } else if (task.featureId === 'mkv-workshop') {
     task.sources.forEach((_source, index) => args.push('-map', `${index}:v?`, '-map', `-${index}:v:disp:attached_pic?`, '-map', `${index}:a?`, '-map', `${index}:s?`));
   } else {
     args.push('-map', '0:v?', '-map', '-0:v:disp:attached_pic?', '-map', '0:a?', '-map', '0:s?');
   }
 
-  if (p.videoCodec === 'disable') args.push('-vn');
+  if (p.videoCodec === 'disable' || task.featureId === 'audio-tools') args.push('-vn');
   else if (p.videoCodec === 'copy') args.push('-c:v', 'copy');
   else {
     args.push('-c:v', p.videoCodec);
@@ -268,7 +272,7 @@ export function buildFfmpegArgs(task: ExecutionTask, concatListPath?: string): s
     args.push(...parseArgumentString(p.customVideoArgs));
   }
 
-  if (p.audioCodec === 'disable') args.push('-an');
+  if (p.audioCodec === 'disable' || task.featureId === 'gif-image') args.push('-an');
   else if (p.audioCodec === 'copy') args.push('-c:a', 'copy');
   else {
     args.push('-c:a', p.audioCodec);
@@ -279,7 +283,7 @@ export function buildFfmpegArgs(task: ExecutionTask, concatListPath?: string): s
     args.push(...parseArgumentString(p.customAudioArgs));
   }
 
-  if (p.subtitleMode === 'disable') args.push('-sn');
+  if (p.subtitleMode === 'disable' || ['audio-tools', 'gif-image'].includes(task.featureId)) args.push('-sn');
   else if (p.subtitleMode === 'copy') {
     args.push('-c:s', p.outputFormat === 'mp4' || p.outputFormat === 'mov' ? 'mov_text' : 'copy');
   }
@@ -370,7 +374,7 @@ async function probeDuration(ffprobe: string | undefined, sources: string[]): Pr
     const timer = setTimeout(() => { child.kill(); resolve(0); }, 5000);
     child.stdout.on('data', (chunk: Buffer) => { output += chunk.toString('utf8'); });
     child.once('error', () => { clearTimeout(timer); resolve(0); });
-    child.once('exit', () => { clearTimeout(timer); resolve(Number.parseFloat(output) || 0); });
+    child.once('close', () => { clearTimeout(timer); resolve(Number.parseFloat(output) || 0); });
   })));
   return durations.reduce((sum, duration) => sum + duration, 0);
 }
@@ -523,7 +527,7 @@ export class ExecutionQueue {
           stderr = `${stderr}${chunk.toString('utf8')}`.slice(-64 * 1024);
         });
         child.once('error', (error) => reject(error));
-        child.once('exit', (code) => {
+        child.once('close', (code) => {
           if (job.cancelled) return reject(new Error('任务已取消'));
           if (code === 0) return resolve();
           reject(new Error(humanError(stderr, `FFmpeg 退出码 ${code ?? 'unknown'}`)));
@@ -570,7 +574,7 @@ export class ExecutionQueue {
       child.stdout.on('data', consume);
       child.stderr.on('data', consume);
       child.once('error', reject);
-      child.once('exit', (code) => {
+      child.once('close', (code) => {
         if (job.cancelled) return reject(new Error('任务已取消'));
         if (code === 0 || code === 1) return resolve();
         reject(new Error(humanError(output, `mkvmerge 退出码 ${code ?? 'unknown'}`)));
@@ -624,7 +628,7 @@ export class ExecutionQueue {
       child.stdout.on('data', consume);
       child.stderr.on('data', consume);
       child.once('error', reject);
-      child.once('exit', (code) => {
+      child.once('close', (code) => {
         if (job.cancelled) return reject(new Error('任务已取消'));
         if (code === 0 || code === 1) return resolve();
         reject(new Error(humanError(output, `mkvpropedit 退出码 ${code ?? 'unknown'}`)));
@@ -669,7 +673,7 @@ export class ExecutionQueue {
         child.stdout.on('data', consume);
         child.stderr.on('data', consume);
         child.once('error', reject);
-        child.once('exit', (code) => {
+        child.once('close', (code) => {
           if (job.cancelled) return reject(new Error('任务已取消'));
           if (code === 0) return resolve();
           reject(new Error(humanError(output, `mkvextract 退出码 ${code ?? 'unknown'}`)));

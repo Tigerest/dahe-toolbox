@@ -19,7 +19,7 @@ function run(command, args) {
     let stderr = '';
     child.stderr.on('data', (chunk) => { stderr = `${stderr}${chunk.toString('utf8')}`.slice(-32 * 1024); });
     child.once('error', reject);
-    child.once('exit', (code) => code === 0 ? resolve() : reject(new Error(stderr || `${command} 退出码 ${code}`)));
+    child.once('close', (code) => code === 0 ? resolve() : reject(new Error(stderr || `${command} 退出码 ${code}`)));
   });
 }
 

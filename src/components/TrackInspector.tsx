@@ -2,6 +2,7 @@ import {
   AlertTriangle,
   AudioLines,
   Captions,
+  Check,
   FileArchive,
   FileBox,
   Languages,
@@ -12,8 +13,10 @@ import {
   RefreshCw,
   Replace,
   Trash2,
+  Upload,
   Video,
 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import type {
   MediaTask,
   MkvAttachmentOption,
@@ -27,6 +30,9 @@ import { filenameOf } from '../domain/taskFactory';
 import { countChapterAtoms } from '../domain/mkv';
 
 interface TrackInspectorProps {
+  onAddTracks: (taskId: string, paths?: string[]) => void;
+  addingTracks: boolean;
+  readOnly?: boolean;
   task?: MediaTask;
   multipleTasks: boolean;
   view: ResourceView;
@@ -138,6 +144,9 @@ function ChapterRow({ chapter, depth, onPatch, onDelete, onAddChild, onDisplayPa
 
 export function TrackInspector(props: TrackInspectorProps) {
   const { task, multipleTasks, onChange, onRetry } = props;
+  const [draggingTracks, setDraggingTracks] = useState(false);
+  const trackDragDepth = useRef(0);
+  useEffect(() => { trackDragDepth.current = 0; setDraggingTracks(false); }, [task?.id, props.view, props.readOnly]);
   if (multipleTasks) {
     return <div className="track-state-note"><FileArchive size={20} /><div><strong>请只选择一个 MKV 任务</strong><p>轨道、附件和章节结构因文件而异，资源编辑不会批量套用到不同文件。</p></div></div>;
   }
@@ -152,7 +161,7 @@ export function TrackInspector(props: TrackInspectorProps) {
       <div className="track-state-note is-error">
         <AlertTriangle size={20} />
         <div><strong>容器读取失败</strong><p>{task.inspectionError || '无法识别媒体文件。'}</p></div>
-        <button type="button" onClick={() => onRetry(task.id)}><RefreshCw size={14} />重试</button>
+        <button type="button" disabled={props.readOnly} onClick={() => onRetry(task.id)}><RefreshCw size={14} />重试</button>
       </div>
     );
   }
@@ -176,7 +185,27 @@ export function TrackInspector(props: TrackInspectorProps) {
   const deleteDisplay = (chapterKey: string, displayKey: string) => updateEditions(editions.map((edition) => ({ ...edition, chapters: mapChapter(edition.chapters, chapterKey, (chapter) => ({ ...chapter, displays: chapter.displays.length > 1 ? chapter.displays.filter((display) => display.key !== displayKey) : chapter.displays })) })));
 
   return (
-    <div className={`track-inspector resource-view-${view}`}>
+    <div className={`track-inspector resource-view-${view} ${draggingTracks ? 'is-track-drop-target' : ''}`}
+      onDragEnter={(event) => {
+        if (extraction || view !== 'tracks' || !event.dataTransfer.types.includes('Files')) return;
+        event.preventDefault(); event.stopPropagation(); trackDragDepth.current += 1; setDraggingTracks(true);
+      }}
+      onDragLeave={(event) => {
+        if (extraction || view !== 'tracks') return;
+        event.stopPropagation(); trackDragDepth.current = Math.max(0, trackDragDepth.current - 1);
+        if (!trackDragDepth.current) setDraggingTracks(false);
+      }}
+      onDragOver={(event) => {
+        if (extraction || view !== 'tracks' || !event.dataTransfer.types.includes('Files')) return;
+        event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = props.readOnly || props.addingTracks ? 'none' : 'copy';
+      }}
+      onDrop={(event) => {
+        if (extraction || view !== 'tracks' || !event.dataTransfer.types.includes('Files')) return;
+        event.preventDefault(); event.stopPropagation(); trackDragDepth.current = 0; setDraggingTracks(false);
+        const paths = [...event.dataTransfer.files].map((file) => { try { return window.desktopApi?.getPathForFile(file) ?? ''; } catch { return ''; } }).filter(Boolean);
+        props.onAddTracks(task.id, paths);
+      }}>
+      {draggingTracks && <div className={`track-drop-overlay ${props.readOnly ? 'is-blocked' : ''}`} role="status"><Upload size={28} /><strong>{props.readOnly ? task.status === 'completed' ? '先重置任务，即可继续添加轨道' : '当前任务暂时不能编辑' : props.addingTracks ? '正在读取轨道，请稍候' : '松开鼠标，将轨道添加到当前任务'}</strong><span>支持拖入视频、音频、SRT / ASS 等字幕文件</span></div>}
       {!extraction && (
         <div className="resource-tabs" role="tablist" aria-label="MKV 资源类型">
           <button type="button" role="tab" aria-selected={view === 'tracks'} className={view === 'tracks' ? 'is-active' : ''} onClick={() => props.onViewChange('tracks')}><Video size={14} />轨道 <b>{tracks.length}</b></button>
@@ -186,21 +215,33 @@ export function TrackInspector(props: TrackInspectorProps) {
         </div>
       )}
 
+      <fieldset className="resource-fields" disabled={props.readOnly}>
       {view === 'tracks' && (
         <>
+          <div className={`resource-toolbar track-import-toolbar ${extraction ? 'is-extraction' : ''}`}>
+            {!extraction && <Upload className="track-upload-icon" size={24} />}
+            <div><strong>{extraction ? '选择要单独导出的轨道' : '拖入视频、音频或字幕，添加轨道'}</strong><span>{extraction ? '每条选中的轨道生成独立文件，下方可查看文件名。' : props.readOnly ? '当前任务为只读；已完成任务可点击“重置并编辑”后继续添加。' : '可拖到整个轨道列表区域，加入当前任务；也可以点击右侧按钮选择文件。'}</span></div>
+            {!extraction && <button type="button" disabled={props.addingTracks} onClick={() => props.onAddTracks(task.id)}>{props.addingTracks ? <LoaderCircle size={14} /> : <Plus size={14} />}{props.addingTracks ? '正在读取轨道…' : '添加轨道'}</button>}
+          </div>
+          <div className="track-bulk-actions">
+            <button type="button" className="text-button" disabled={selectedCount === tracks.length} onClick={() => tracks.forEach((track) => onChange(task.id, track.key, { selected: true }))}>{extraction ? '全选轨道' : '保留全部'}</button>
+            <button type="button" className="text-button" disabled={!selectedCount} onClick={() => tracks.forEach((track) => onChange(task.id, track.key, { selected: false }))}>{extraction ? '清空选择' : '移除全部'}</button>
+            {extraction && <><button type="button" className="text-button" onClick={() => tracks.forEach((track) => onChange(task.id, track.key, { selected: track.type === 'audio' }))}>仅选音频</button><button type="button" className="text-button" onClick={() => tracks.forEach((track) => onChange(task.id, track.key, { selected: track.type === 'subtitles' }))}>仅选字幕</button></>}
+          </div>
           <div className="track-inspector-summary"><span><strong>{tracks.length}</strong> 条轨道</span><span><strong>{selectedCount}</strong> 条已选择</span><small>{extraction ? '勾选的轨道将分别无损提取；扩展名按原编码生成。' : '轨道设置只改封装元数据，不会重新编码。'}</small></div>
           <div className="track-list" role="list" aria-label="媒体轨道列表">
             {(task.sourceInfo ?? []).map((source, sourceIndex) => (
               <div className="track-source" key={`${sourceIndex}:${source.sourcePath}`}>
                 <div className="track-source-heading"><FileArchive size={14} /><b title={source.sourcePath}>{filenameOf(source.sourcePath)}</b><span>{source.containerType}</span><span>{durationLabel(source.durationNanoseconds)}</span>{source.title && <span title="容器标题">{source.title}</span>}</div>
                 {tracks.filter((track) => track.sourceIndex === sourceIndex).map((track) => (
-                  <div className={`track-row ${track.selected ? 'is-selected' : ''}`} key={track.key} role="listitem">
-                    <label className="track-check" title={extraction ? '决定是否提取这条轨道' : '决定是否写入新 MKV'}><input type="checkbox" checked={track.selected} onChange={(event) => onChange(task.id, track.key, { selected: event.target.checked })} /><span><TrackIcon type={track.type} /></span></label>
-                    <div className="track-identity"><b>#{track.id} {typeLabels[track.type]}</b><span title={track.codecId}>{track.codec || track.codecId || '未知编码'}</span><small>{technicalSummary(track)}</small></div>
+                  <div className={`track-row ${extraction ? 'is-extract' : 'is-mux'} ${track.selected ? 'is-selected' : 'is-excluded'}`} key={track.key} role="listitem">
+                    <label className="track-check" title={extraction ? '决定是否提取这条轨道' : '决定是否写入新 MKV'}><input type="checkbox" aria-label={`${extraction ? '提取' : '保留'} ${typeLabels[track.type]}轨道 ${track.key}`} checked={track.selected} onChange={(event) => onChange(task.id, track.key, { selected: event.target.checked })} /><span>{track.selected && <Check size={17} />}</span></label>
+                    <div className="track-identity"><b><TrackIcon type={track.type} />#{track.id} {typeLabels[track.type]}{!track.selected && !extraction && <em>已移除</em>}</b><span title={track.codecId}>{track.codec || track.codecId || '未知编码'}</span><small>{technicalSummary(track)}</small></div>
                     {extraction ? <div className="track-output" title={track.outputPath}><small>输出文件</small><b>{track.outputPath ? filenameOf(track.outputPath) : '尚未生成路径'}</b></div> : <>
                       <label className="track-language" title="写入语言元数据，帮助播放器自动选择。"><small>语言</small><input value={track.languageIetf || track.language} maxLength={35} placeholder="und" onChange={(event) => onChange(task.id, track.key, { language: event.target.value, languageIetf: event.target.value })} /></label>
                       <label className="track-name" title="播放器轨道菜单中显示的名称。"><small>轨道名称</small><input value={track.name} maxLength={500} placeholder="未命名" onChange={(event) => onChange(task.id, track.key, { name: event.target.value })} /></label>
                       <div className="track-flags"><button type="button" className={track.defaultTrack ? 'is-active' : ''} title="播放器通常优先启用该类型的默认轨道。" onClick={() => onChange(task.id, track.key, { defaultTrack: !track.defaultTrack })}>默认</button><button type="button" className={track.forcedTrack ? 'is-active' : ''} title="常用于应自动出现的字幕。" onClick={() => onChange(task.id, track.key, { forcedTrack: !track.forcedTrack })}>强制</button></div>
+                      <button type="button" className={`track-remove-button ${track.selected ? 'danger-icon' : ''}`} aria-label={`${track.selected ? '移除' : '恢复'}轨道 ${track.key}`} onClick={() => onChange(task.id, track.key, { selected: !track.selected })}>{track.selected ? <Trash2 size={13} /> : <RefreshCw size={13} />}{track.selected ? '移除' : '恢复'}</button>
                     </>}
                   </div>
                 ))}
@@ -237,6 +278,7 @@ export function TrackInspector(props: TrackInspectorProps) {
           ))}
         </div>
       )}
+      </fieldset>
     </div>
   );
 }

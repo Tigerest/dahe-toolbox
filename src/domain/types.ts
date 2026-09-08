@@ -157,6 +157,7 @@ export interface MediaTask {
   sources: string[];
   outputPath: string;
   outputDirectory: string;
+  previousOutputs?: string[];
   parameters: TaskParameters;
   status: TaskStatus;
   progress: number;

@@ -11,7 +11,7 @@ export interface AppLayoutState {
 
 export function preferredWindowSize(state: AppLayoutState): { width: number; height: number } {
   let width = 1340;
-  let height = 820;
+  let height = 880;
   if (state.taskCount > 0) height += Math.min(100, state.taskCount * 18);
   if (state.panelExpanded) height += 54;
   if (state.mkvEditor) width = Math.max(width, 1450);

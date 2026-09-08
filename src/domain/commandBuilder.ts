@@ -117,13 +117,17 @@ export function buildCommandPreview(task: MediaTask): string {
     for (const source of task.sources) parts.push('-i', quote(source));
   }
   appendTrimEnd(parts, p.trimStart, p.trimEnd);
-  if (task.featureId === 'mkv-workshop') {
+  if (task.featureId === 'audio-tools') {
+    parts.push('-map', p.outputFormat === 'mka' ? '0:a' : '0:a:0');
+  } else if (task.featureId === 'gif-image') {
+    parts.push('-map', '0:V:0');
+  } else if (task.featureId === 'mkv-workshop') {
     task.sources.forEach((_source, index) => parts.push('-map', `${index}:v?`, '-map', `-${index}:v:disp:attached_pic?`, '-map', `${index}:a?`, '-map', `${index}:s?`));
   } else {
     parts.push('-map', '0:v?', '-map', '-0:v:disp:attached_pic?', '-map', '0:a?', '-map', '0:s?');
   }
 
-  if (p.videoCodec === 'disable') parts.push('-vn');
+  if (p.videoCodec === 'disable' || task.featureId === 'audio-tools') parts.push('-vn');
   else if (p.videoCodec === 'copy') parts.push('-c:v', 'copy');
   else {
     parts.push('-c:v', p.videoCodec);
@@ -137,7 +141,7 @@ export function buildCommandPreview(task: MediaTask): string {
     appendRaw(parts, p.customVideoArgs);
   }
 
-  if (p.audioCodec === 'disable') parts.push('-an');
+  if (p.audioCodec === 'disable' || task.featureId === 'gif-image') parts.push('-an');
   else if (p.audioCodec === 'copy') parts.push('-c:a', 'copy');
   else {
     parts.push('-c:a', p.audioCodec);
@@ -148,8 +152,8 @@ export function buildCommandPreview(task: MediaTask): string {
     appendRaw(parts, p.customAudioArgs);
   }
 
-  if (p.subtitleMode === 'disable') parts.push('-sn');
-  if (p.subtitleMode === 'copy') parts.push('-c:s', p.outputFormat === 'mp4' || p.outputFormat === 'mov' ? 'mov_text' : 'copy');
+  if (p.subtitleMode === 'disable' || ['audio-tools', 'gif-image'].includes(task.featureId)) parts.push('-sn');
+  else if (p.subtitleMode === 'copy') parts.push('-c:s', p.outputFormat === 'mp4' || p.outputFormat === 'mov' ? 'mov_text' : 'copy');
   if (p.outputFormat === 'jpg' || p.outputFormat === 'jpeg') parts.push('-frames:v', '1', '-update', '1');
   if (p.outputFormat === 'gif') parts.push('-loop', '0');
   appendRaw(parts, p.customOutputArgs);
