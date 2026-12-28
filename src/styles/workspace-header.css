@@ -1,0 +1,374 @@
+.workspace-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-shrink: 0;
+  padding: 20px 22px 14px;
+}
+
+.workspace-heading h1 {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: 0.015em;
+}
+
+.workspace-heading p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.help-toggle {
+  height: 32px;
+  padding: 0 10px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.help-toggle.is-active {
+  border-color: #344867;
+  background: #182337;
+  color: #afc8f5;
+}
+
+.workflow-guide {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+  margin: 0 var(--workspace-gutter) 14px;
+  padding: 10px 13px;
+  border: 1px solid #283952;
+  border-radius: var(--radius-card);
+  background: #131e2d;
+}
+
+.workflow-guide > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.workflow-guide strong {
+  color: #c6d8f4;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.workflow-guide p {
+  margin: 5px 0 0;
+  color: #94a8c3;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.command-bar {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 62px;
+  margin: 0 var(--workspace-gutter) 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: #141c27;
+}
+
+.command-topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.command-context,
+.command-actions {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.command-context {
+  gap: 9px;
+}
+
+.command-context > strong {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.command-actions {
+  gap: 8px;
+}
+
+.command-actions .soft-button,
+.command-actions .primary-button {
+  height: 35px;
+  padding: 0 10px;
+}
+
+/* The select fills the whole box; caption and arrow lie on top of it. */
+.preset-select {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 200px;
+  height: 35px;
+  border: 1px solid #344357;
+  border-radius: var(--radius-card);
+  background: #0f1722;
+  color: var(--muted);
+}
+
+.preset-select:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.preset-select > span {
+  position: absolute;
+  left: 10px;
+  color: var(--subtle);
+  font-size: 10px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.preset-select > svg {
+  position: absolute;
+  right: 10px;
+  pointer-events: none;
+}
+
+.preset-select select {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0 32px 0 74px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+  appearance: none;
+}
+
+.preset-select select:focus {
+  outline: 0;
+}
+
+.output-location {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: var(--subtle);
+  font-size: 11px;
+}
+
+.output-location > svg {
+  flex-shrink: 0;
+  color: #8ba3c5;
+}
+
+.output-location > span {
+  flex-shrink: 0;
+}
+
+.output-location small {
+  margin-left: auto;
+  font-size: 10px;
+  text-align: right;
+}
+
+.output-path-button {
+  min-width: 0;
+  max-width: 34%;
+  padding: 3px 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: #c2cede;
+  font-size: 11px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.output-path-button:hover {
+  color: #91b4ff;
+}
+
+.current-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 54px;
+  min-height: 54px;
+  margin: 0 var(--workspace-gutter) 10px;
+  padding: 7px 15px;
+  border: 1px solid #2d4569;
+  border-radius: var(--radius-card);
+  background: #142137;
+  animation: surface-enter var(--motion-slow) var(--ease-emphasized) both;
+}
+
+.current-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-card);
+  background: rgba(91, 140, 255, 0.11);
+  color: var(--accent-bright);
+}
+
+.current-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.current-title-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.current-title-row strong {
+  max-width: 42%;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.engine-pill {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--accent-wash);
+  color: var(--accent-bright);
+  font-size: 8px;
+  text-transform: uppercase;
+}
+
+.progress-track {
+  height: 3px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: #263140;
+}
+
+.progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #4d7eff, #68a8ff);
+  transition: width var(--motion-slow) var(--ease-standard);
+}
+
+.current-stat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 115px;
+  color: var(--subtle);
+}
+
+.current-stat span {
+  display: flex;
+  flex-direction: column;
+}
+
+.current-stat small {
+  font-size: 8px;
+}
+
+.current-stat b {
+  color: #cbd5e1;
+  font-size: 10px;
+}
+
+.progress-number {
+  min-width: 42px;
+  color: var(--accent-palest);
+  font-size: 18px;
+  text-align: right;
+}
+
+.current-cancel {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 27px;
+  padding: 0 9px;
+  border: 1px solid rgba(239, 102, 114, 0.23);
+  border-radius: var(--radius-control);
+  background: rgba(239, 102, 114, 0.07);
+  color: #f38a94;
+  font-size: 9px;
+}
+
+.current-cancel:hover {
+  background: rgba(239, 102, 114, 0.13);
+}
+
+@media (max-width: 1230px) {
+  .workspace-heading {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .workflow-guide {
+    align-items: flex-start;
+  }
+
+  .workflow-guide .text-button {
+    max-width: 145px;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .command-context > strong {
+    display: none;
+  }
+
+  .output-location small {
+    max-width: 205px;
+    line-height: 1.6;
+  }
+}
+
+@media (max-width: 1000px) {
+  .command-topline {
+    flex-wrap: wrap;
+  }
+
+  .output-location {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-height: 780px) {
+  .workspace-heading {
+    padding-top: 14px;
+    padding-bottom: 10px;
+  }
+
+  .workspace-heading h1 {
+    font-size: 20px;
+  }
+}

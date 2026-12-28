@@ -1,4 +1,10 @@
-import type { FeatureDefinition, TaskParameters } from './types';
+import {
+  ENGINE_BY_FEATURE,
+  type FeatureDefinition,
+  type FeatureId,
+  type PresetDefinition,
+  type TaskParameters,
+} from '../../shared/types';
 
 export const DEFAULT_PARAMETERS: TaskParameters = {
   outputFormat: 'mp4',
@@ -40,9 +46,8 @@ export const FEATURES: FeatureDefinition[] = [
     name: '视频转码与压缩',
     shortName: '转码压缩',
     description: '转换格式、压缩体积并调整视频与音频编码。',
-    engine: 'ffmpeg',
+    engine: ENGINE_BY_FEATURE['video-transcode'],
     groupMode: 'one-per-input',
-    accepts: 'video-audio',
     presets: [
       {
         id: 'h264-balanced',
@@ -72,9 +77,8 @@ export const FEATURES: FeatureDefinition[] = [
     name: '无损剪切',
     shortName: '无损剪切',
     description: '按时间快速截取片段，尽量避免重新编码。',
-    engine: 'ffmpeg',
+    engine: ENGINE_BY_FEATURE['lossless-trim'],
     groupMode: 'one-per-input',
-    accepts: 'video-audio',
     presets: [
       {
         id: 'trim-copy',
@@ -97,9 +101,8 @@ export const FEATURES: FeatureDefinition[] = [
     name: '视频合并',
     shortName: '视频合并',
     description: '将本次拖入的多个文件按顺序组成一个任务。',
-    engine: 'ffmpeg',
+    engine: ENGINE_BY_FEATURE['video-merge'],
     groupMode: 'all-inputs-one-task',
-    accepts: 'video-audio',
     presets: [
       {
         id: 'merge-copy',
@@ -115,9 +118,8 @@ export const FEATURES: FeatureDefinition[] = [
     name: '音频转换与提取',
     shortName: '音频工具',
     description: '提取音轨、转换格式、调整采样率与声道。',
-    engine: 'ffmpeg',
+    engine: ENGINE_BY_FEATURE['audio-tools'],
     groupMode: 'one-per-input',
-    accepts: 'video-audio',
     presets: [
       {
         id: 'audio-flac',
@@ -147,9 +149,8 @@ export const FEATURES: FeatureDefinition[] = [
     name: '字幕封装',
     shortName: '字幕封装',
     description: '保留媒体中已有的软字幕轨道并转换封装。',
-    engine: 'ffmpeg',
+    engine: ENGINE_BY_FEATURE['subtitle-watermark'],
     groupMode: 'one-per-input',
-    accepts: 'media-subtitle',
     presets: [
       {
         id: 'subtitle-copy',
@@ -165,9 +166,8 @@ export const FEATURES: FeatureDefinition[] = [
     name: 'MKV 封装与轨道',
     shortName: 'MKV 工坊',
     description: '读取现有轨道，并选择、命名和设置标记后重新封装。',
-    engine: 'mkvmerge',
+    engine: ENGINE_BY_FEATURE['mkv-workshop'],
     groupMode: 'all-inputs-one-task',
-    accepts: 'any-media',
     presets: [
       {
         id: 'mkv-mux',
@@ -183,9 +183,8 @@ export const FEATURES: FeatureDefinition[] = [
     name: '轨道提取',
     shortName: '轨道提取',
     description: '预览 MKV 内已有轨道，选择后无损提取为独立文件。',
-    engine: 'mkvextract',
+    engine: ENGINE_BY_FEATURE['track-extract'],
     groupMode: 'one-per-input',
-    accepts: 'any-media',
     presets: [
       {
         id: 'extract-audio-all',
@@ -208,9 +207,8 @@ export const FEATURES: FeatureDefinition[] = [
     name: 'GIF 与图片',
     shortName: 'GIF 图片',
     description: '生成 GIF 动图，或从指定时间点导出一张 JPEG 截图。',
-    engine: 'ffmpeg',
+    engine: ENGINE_BY_FEATURE['gif-image'],
     groupMode: 'one-per-input',
-    accepts: 'video',
     presets: [
       {
         id: 'gif-balanced',
@@ -230,10 +228,21 @@ export const FEATURES: FeatureDefinition[] = [
   },
 ];
 
-export function getFeature(id: string | null | undefined): FeatureDefinition | undefined {
-  return FEATURES.find((feature) => feature.id === id);
+const FEATURE_BY_ID = Object.fromEntries(FEATURES.map((feature) => [feature.id, feature])) as Record<FeatureId, FeatureDefinition>;
+
+export function isFeatureId(value: unknown): value is FeatureId {
+  return typeof value === 'string' && Object.hasOwn(FEATURE_BY_ID, value);
 }
 
-export function getPreset(feature: FeatureDefinition, id: string | null | undefined) {
+export function getFeature(id: FeatureId): FeatureDefinition {
+  return FEATURE_BY_ID[id];
+}
+
+/** Unknown ids, such as a preset removed by an update, fall back to the feature's first preset. */
+export function getPreset(feature: FeatureDefinition, id: string | undefined): PresetDefinition {
   return feature.presets.find((preset) => preset.id === id) ?? feature.presets[0];
+}
+
+export function defaultPresets(): Record<FeatureId, string> {
+  return Object.fromEntries(FEATURES.map((feature) => [feature.id, feature.presets[0].id])) as Record<FeatureId, string>;
 }

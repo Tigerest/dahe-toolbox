@@ -1,0 +1,182 @@
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background:
+    radial-gradient(circle at 68% -20%, rgba(91, 140, 255, 0.11), transparent 38%),
+    var(--background);
+  color: var(--text);
+  user-select: none;
+}
+
+/* The space on the right is taken by the window buttons that Windows draws over the title bar. */
+.app-titlebar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 44px;
+  height: 44px;
+  padding: 0 150px 0 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.045);
+  background: rgba(11, 15, 20, 0.92);
+  -webkit-app-region: drag;
+}
+
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-tile);
+  background: linear-gradient(145deg, #507cf2, #775eea);
+  box-shadow: 0 5px 18px rgba(75, 107, 226, 0.3);
+  color: white;
+}
+
+.brand-copy {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.brand-copy strong {
+  font-size: 14px;
+  letter-spacing: 0.04em;
+}
+
+.brand-copy span {
+  color: var(--subtle);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.titlebar-spacer,
+.status-spacer {
+  flex: 1;
+}
+
+.engine-summary {
+  display: flex;
+  gap: 6px;
+}
+
+.engine-summary span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  color: var(--subtle);
+  font-size: 10px;
+  text-transform: uppercase;
+  transition:
+    color var(--motion-base) var(--ease-standard),
+    border-color var(--motion-base) var(--ease-standard),
+    background-color var(--motion-base) var(--ease-standard);
+}
+
+.engine-summary span.is-ready {
+  border-color: rgba(55, 202, 143, 0.22);
+  background: rgba(55, 202, 143, 0.065);
+  color: #8adab9;
+}
+
+.title-settings {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  transition:
+    transform var(--motion-base) var(--ease-emphasized),
+    color var(--motion-base) var(--ease-standard),
+    background-color var(--motion-base) var(--ease-standard);
+}
+
+.title-settings:hover {
+  background: var(--surface-hover);
+  color: white;
+}
+
+.status-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 0 0 29px;
+  height: 29px;
+  padding: 0 13px;
+  border-top: 1px solid var(--line-soft);
+  background: #0c1118;
+  color: var(--subtle);
+  font-size: 10px;
+}
+
+.status-bar span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.status-bar .text-button {
+  min-height: 22px;
+  font-size: 10px;
+}
+
+.toast {
+  position: fixed;
+  bottom: 44px;
+  left: 50%;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 260px;
+  max-width: min(560px, 80vw);
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: rgba(23, 31, 42, 0.97);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+  font-size: 12px;
+  line-height: 1.6;
+  transform: translateX(-50%);
+  animation: toast-enter var(--motion-slow) var(--ease-emphasized) both;
+}
+
+.toast-ok {
+  border-color: rgba(55, 202, 143, 0.25);
+  color: #83d8b5;
+}
+
+.toast-warning {
+  border-color: rgba(238, 166, 75, 0.25);
+  color: #efbd7c;
+}
+
+.toast-error {
+  border-color: rgba(239, 102, 114, 0.28);
+  color: #ff929c;
+}
+
+.toast button {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  padding: 3px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}

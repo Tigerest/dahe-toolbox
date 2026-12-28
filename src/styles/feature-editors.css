@@ -1,0 +1,209 @@
+.feature-preset-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 9px;
+  margin-bottom: 18px;
+}
+
+.feature-preset-choices button {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px;
+  border: 1px solid #32435b;
+  border-radius: var(--radius-tile);
+  background: #111c2b;
+  color: #c5d3e6;
+  text-align: left;
+  cursor: pointer;
+}
+
+.feature-preset-choices button.is-active {
+  border-color: #6795ee;
+  background: #1a2e4e;
+  box-shadow: inset 0 2px #6795ee;
+}
+
+.feature-preset-choices strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.feature-preset-choices span {
+  color: #9bacc3;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.time-editor {
+  padding: 18px;
+  border: 1px solid var(--line-editor);
+  border-radius: var(--radius-card);
+  background: #0f1927;
+}
+
+.editor-section-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 22px;
+  color: #9cbffa;
+}
+
+.editor-section-heading h3 {
+  margin: 0 0 7px;
+  color: #dbe7f7;
+  font-size: 15px;
+}
+
+.editor-section-heading p {
+  margin: 0;
+  color: #91a5c0;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.time-range-fields {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.time-range-fields label {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.time-range-fields label > span {
+  color: #adc2df;
+  font-size: 12px;
+}
+
+.time-range-fields label > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 49px;
+  padding: 0 12px;
+  border: 1px solid #3c567a;
+  border-radius: var(--radius-tile);
+  background: #15253b;
+  color: #7ea9ec;
+}
+
+.time-range-fields label > div:focus-within {
+  outline: 2px solid #638ce5;
+}
+
+.time-range-fields input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #e3ecfb;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
+.time-range-fields small {
+  color: #8298b6;
+  font-size: 10px;
+}
+
+.time-range-arrow {
+  flex-shrink: 0;
+  color: #577294;
+}
+
+.time-editor-note {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 24px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-editor);
+}
+
+.time-editor-note strong {
+  color: #b8cee9;
+  font-size: 11px;
+}
+
+.time-editor-note span {
+  color: #8ea5c3;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.image-export-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 25px;
+  padding-top: 17px;
+  border-top: 1px solid var(--line-editor);
+}
+
+.image-export-options label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #b5c8e3;
+  font-size: 12px;
+}
+
+.image-export-options select {
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid #3c567a;
+  border-radius: var(--radius-small);
+  background: #15253b;
+  color: #d3e3f9;
+  font-size: 12px;
+}
+
+.image-export-options small {
+  color: #839bbb;
+  font-size: 10px;
+  line-height: 1.7;
+}
+
+.merge-workflow-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px;
+  border: 1px dashed #385477;
+  border-radius: var(--radius-tile);
+  background: #111e30;
+}
+
+.merge-workflow-note strong {
+  color: #c6d9f5;
+  font-size: 14px;
+}
+
+.merge-workflow-note p {
+  color: #8fa7c6;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+@media (max-width: 1230px) {
+  .time-editor {
+    padding: 13px;
+  }
+
+  .time-range-fields {
+    gap: 8px;
+  }
+
+  .time-range-fields input {
+    font-size: 14px;
+  }
+}

@@ -1,12 +1,16 @@
 export type ResourceView = 'tracks' | 'attachments' | 'chapters';
 
-export interface AppLayoutState {
-  taskCount: number;
+/** What the parameter panel currently shows; it decides how much room the window needs. */
+export interface PanelLayout {
   resourceView: ResourceView;
-  resourceCount: number;
   panelExpanded: boolean;
-  diagnosticsOpen: boolean;
   mkvEditor: boolean;
+}
+
+export interface AppLayoutState extends PanelLayout {
+  taskCount: number;
+  resourceCount: number;
+  diagnosticsOpen: boolean;
 }
 
 export function preferredWindowSize(state: AppLayoutState): { width: number; height: number } {

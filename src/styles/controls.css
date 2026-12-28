@@ -1,0 +1,129 @@
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-shrink: 0;
+  min-height: 28px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--accent-bright);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.text-button:hover:not(:disabled) {
+  background: rgba(91, 140, 255, 0.1);
+  color: #cfddff;
+}
+
+.soft-button,
+.primary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 13px;
+  border-radius: var(--radius-card);
+  font-size: 12px;
+  white-space: nowrap;
+  transition:
+    transform var(--motion-base) var(--ease-emphasized),
+    border-color var(--motion-base) var(--ease-standard),
+    background-color var(--motion-base) var(--ease-standard),
+    filter var(--motion-base) var(--ease-standard),
+    opacity var(--motion-fast) var(--ease-standard);
+}
+
+.soft-button {
+  border: 1px solid var(--line);
+  background: #171f2a;
+  color: #c6d0dc;
+}
+
+.soft-button:hover:not(:disabled) {
+  border-color: #3a4a5e;
+  background: var(--surface-hover);
+}
+
+.primary-button {
+  min-width: 110px;
+  border: 1px solid #729bff;
+  background: linear-gradient(180deg, #668fff, #4e78eb);
+  box-shadow: 0 6px 18px rgba(62, 103, 218, 0.22), inset 0 1px rgba(255, 255, 255, 0.2);
+  color: white;
+}
+
+.primary-button:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.soft-button:disabled,
+.primary-button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+/* The ancestor lets this win over the hover colours that each toolbar gives its own buttons. */
+.app-shell .danger-icon:hover {
+  border-color: rgba(239, 102, 114, 0.35);
+  background: rgba(239, 102, 114, 0.08);
+  color: var(--danger);
+}
+
+.section-step {
+  display: inline-grid;
+  place-items: center;
+  min-width: 23px;
+  height: 23px;
+  border: 1px solid #35455b;
+  border-radius: var(--radius-small);
+  background: #1b2635;
+  color: #a7bbd7;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.parameter-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-bottom: 11px;
+  padding: 8px 10px;
+  border: 1px solid #34455d;
+  border-radius: var(--radius-control);
+  background: #1b283a;
+  color: #b4c8e4;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.parameter-notice > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.parameter-notice.is-warning {
+  border-color: #5b4833;
+  background: #2b251e;
+  color: #e4ba82;
+  user-select: text;
+}
+
+.completed-edit-notice {
+  align-items: center;
+}
+
+.completed-edit-notice > span {
+  flex: 1;
+}
+
+.completed-edit-notice .soft-button {
+  flex-shrink: 0;
+  height: 33px;
+  font-size: 11px;
+}

@@ -1,0 +1,143 @@
+.chapter-edition {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: #0c131b;
+  animation: content-enter var(--motion-base) var(--ease-emphasized) both;
+}
+
+.chapter-edition > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 38px;
+  padding: 5px 8px 5px 11px;
+  border-bottom: 1px solid var(--line-soft);
+  background: #121b26;
+}
+
+.chapter-edition > header > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--accent-bright);
+}
+
+.chapter-edition > header strong {
+  color: #d5dfeb;
+  font-size: 11px;
+}
+
+.chapter-edition > header span {
+  color: var(--subtle);
+  font-size: 10px;
+}
+
+.edition-flags button {
+  font-size: 10px;
+}
+
+.edition-flags button.is-active,
+.chapter-flags button.is-active {
+  border-color: rgba(91, 140, 255, 0.45);
+  background: rgba(91, 140, 255, 0.14);
+  color: #d6e2ff;
+}
+
+.chapter-list {
+  display: flex;
+  flex-direction: column;
+}
+
+/* --chapter-indent is set per row from the nesting level of the chapter. */
+.chapter-row {
+  position: relative;
+  display: grid;
+  grid-template-columns:
+    32px minmax(128px, 0.85fr) minmax(128px, 0.85fr) minmax(185px, 1.35fr)
+    minmax(72px, 0.4fr) 86px 92px;
+  align-items: center;
+  gap: 7px;
+  min-width: 960px;
+  min-height: 54px;
+  padding: 5px 8px 5px calc(8px + var(--chapter-indent));
+  border-bottom: 1px solid var(--line-row);
+  background: var(--surface-row);
+  transition:
+    background-color var(--motion-base) var(--ease-standard),
+    transform var(--motion-base) var(--ease-emphasized);
+}
+
+.chapter-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(16px + var(--chapter-indent));
+  width: 1px;
+  background: rgba(91, 140, 255, 0.13);
+}
+
+.chapter-row:hover {
+  background-color: rgba(91, 140, 255, 0.045);
+  transform: translateX(1px);
+}
+
+.chapter-row > label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.chapter-level {
+  z-index: 1;
+  display: grid;
+  place-items: center;
+}
+
+.chapter-level span {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid rgba(91, 140, 255, 0.35);
+  border-radius: var(--radius-small);
+  background: #111b28;
+  color: var(--accent-bright);
+  font-size: 7px;
+}
+
+.chapter-flags {
+  display: flex;
+  gap: 3px;
+}
+
+.chapter-flags button {
+  height: 26px;
+  padding: 0 6px;
+  font-size: 10px;
+}
+
+.chapter-actions button,
+.chapter-translation button {
+  font-size: 8px;
+}
+
+.chapter-translation {
+  display: grid;
+  grid-template-columns: 22px minmax(220px, 1fr) 90px 140px 30px;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 4px 8px 4px calc(48px + var(--chapter-indent));
+  border-bottom: 1px solid rgba(38, 50, 65, 0.4);
+  background: rgba(91, 140, 255, 0.028);
+  color: var(--accent-bright);
+  animation: surface-enter var(--motion-base) var(--ease-emphasized) both;
+}
+
+.add-first-chapter {
+  margin: 14px auto;
+}

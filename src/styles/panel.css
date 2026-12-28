@@ -1,0 +1,209 @@
+/*
+ * The height of the panel is an inline style, because it is resizable and remembered per feature.
+ * Without `transition: none` the reduced-motion rule turns a new height into a transition,
+ * during which the page loses its scroll position.
+ */
+.parameter-panel {
+  transition: none;
+  overflow: hidden;
+  border: 1px solid #34465f;
+  border-radius: var(--radius-panel);
+  background: #121b27;
+}
+
+.parameter-scope {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 45px;
+  padding: 6px 12px;
+  border-bottom: 1px solid #29394e;
+  background: #172335;
+}
+
+.parameter-scope.is-task {
+  background: #1a2a43;
+}
+
+.parameter-scope > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.parameter-scope span {
+  color: #96b5e5;
+  font-size: 10px;
+}
+
+.parameter-scope strong {
+  overflow: hidden;
+  color: #d5e2f4;
+  font-size: 11px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layout-batch .parameter-scope .text-button,
+.layout-focused .parameter-scope .text-button {
+  font-size: 10px;
+}
+
+.parameter-tabs {
+  display: flex;
+  align-items: stretch;
+  height: 43px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--line-soft);
+  background: #141e2c;
+}
+
+.parameter-mode {
+  display: flex;
+  flex: 0 0 150px;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  border-right: 1px solid var(--line-soft);
+}
+
+.layout-batch .parameter-mode,
+.layout-focused .parameter-mode {
+  display: none;
+}
+
+.parameter-mode strong {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.parameter-mode small {
+  margin-top: 3px;
+  color: #7f94ae;
+  font-size: 10px;
+}
+
+.tabs-scroll {
+  display: flex;
+  flex: 1;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabs-scroll button {
+  min-width: 60px;
+  padding: 0 11px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+  transition:
+    color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-base) var(--ease-standard),
+    border-color var(--motion-base) var(--ease-standard);
+}
+
+.tabs-scroll button:hover {
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--text);
+}
+
+.tabs-scroll button.is-active {
+  border-bottom-color: var(--accent);
+  background: rgba(91, 140, 255, 0.055);
+  color: #cddcff;
+}
+
+.panel-icon-button {
+  width: 34px;
+  border: 0;
+  background: transparent;
+  color: var(--subtle);
+}
+
+.panel-icon-button:hover {
+  color: white;
+}
+
+/* 88px: .parameter-scope and .parameter-tabs. */
+.parameter-content {
+  height: calc(100% - 88px);
+  padding: 13px;
+  overflow: auto;
+  scrollbar-color: #334153 transparent;
+  scrollbar-width: thin;
+  animation: content-enter var(--motion-base) var(--ease-emphasized) both;
+}
+
+.panel-resize-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--resize-toolbar-height);
+  color: #829bbb;
+}
+
+.layout-batch .panel-resize-toolbar,
+.layout-focused .panel-resize-toolbar {
+  margin-top: calc(-1 * var(--resize-toolbar-height));
+}
+
+.panel-resize-toolbar .text-button {
+  min-height: 24px;
+  font-size: 10px;
+}
+
+.panel-resize-handle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 50px;
+  height: 25px;
+  border-radius: var(--radius-chip);
+  font-size: 10px;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.panel-resize-handle::before,
+.panel-resize-handle::after {
+  content: '';
+  flex: 1;
+  max-width: 180px;
+  height: 1px;
+  background: #2c3e57;
+}
+
+.panel-resize-handle:hover,
+.panel-resize-handle:focus-visible {
+  outline: 1px solid #41649a;
+  background: #1d2e48;
+  color: #c5daff;
+}
+
+@media (max-width: 1230px) {
+  .parameter-mode {
+    display: none;
+  }
+
+  .panel-resize-handle span {
+    font-size: 9px;
+  }
+}
+
+@media (max-width: 1060px) {
+  .layout-batch .panel-resize-toolbar,
+  .layout-focused .panel-resize-toolbar {
+    margin-top: 0;
+  }
+}

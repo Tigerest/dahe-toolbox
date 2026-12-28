@@ -1,25 +1,36 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
+import type { DesktopApi, IpcChannel, IpcContract, TaskEventChannel, TaskExecutionEvent } from '../shared/ipc';
 
-contextBridge.exposeInMainWorld('desktopApi', {
-  selectFiles: (): Promise<string[]> => ipcRenderer.invoke('dialog:select-files'),
-  selectFolderFiles: (): Promise<string[]> => ipcRenderer.invoke('dialog:select-folder-files'),
-  selectOutputDirectory: (): Promise<string | null> => ipcRenderer.invoke('dialog:select-output-directory'),
-  selectAttachments: (): Promise<Array<{ path: string; size: number }>> => ipcRenderer.invoke('dialog:select-attachments'),
-  getPathForFile: (file: File): string => webUtils.getPathForFile(file),
-  existingFiles: (paths: string[]): Promise<string[]> => ipcRenderer.invoke('files:existing', paths),
-  loadTaskState: (): Promise<unknown> => ipcRenderer.invoke('storage:load-task-state'),
-  saveTaskState: (value: unknown): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('storage:save-task-state', value),
-  detectEngines: (): Promise<unknown> => ipcRenderer.invoke('engines:detect'),
-  detectFfmpegCapabilities: (): Promise<unknown> => ipcRenderer.invoke('ffmpeg:capabilities'),
-  inspectMedia: (filePath: string): Promise<unknown> => ipcRenderer.invoke('media:inspect', filePath),
-  startTasks: (tasks: unknown[]): Promise<{ accepted: boolean; error?: string }> => ipcRenderer.invoke('tasks:start', tasks),
-  cancelTask: (taskId: string): Promise<boolean> => ipcRenderer.invoke('tasks:cancel', taskId),
-  previewMedia: (filePath: string): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('media:preview', filePath),
-  onTaskEvent: (listener: (event: unknown) => void): (() => void) => {
-    const handler = (_event: Electron.IpcRendererEvent, taskEvent: unknown) => listener(taskEvent);
-    ipcRenderer.on('tasks:event', handler);
-    return () => ipcRenderer.removeListener('tasks:event', handler);
+// Sandboxed preload scripts cannot require local modules: import types only here.
+
+function request<Channel extends IpcChannel>(channel: Channel) {
+  return (...args: IpcContract[Channel]['args']): Promise<IpcContract[Channel]['result']> => ipcRenderer.invoke(channel, ...args);
+}
+
+const taskEvents: TaskEventChannel = 'tasks:event';
+
+const desktopApi: DesktopApi = {
+  selectFiles: request('dialog:select-files'),
+  selectFolderFiles: request('dialog:select-folder-files'),
+  selectOutputDirectory: request('dialog:select-output-directory'),
+  selectAttachments: request('dialog:select-attachments'),
+  existingFiles: request('files:existing'),
+  loadTaskState: request('storage:load-task-state'),
+  saveTaskState: request('storage:save-task-state'),
+  detectEngines: request('engines:detect'),
+  detectFfmpegCapabilities: request('ffmpeg:capabilities'),
+  inspectMedia: request('media:inspect'),
+  previewMedia: request('media:preview'),
+  startTasks: request('tasks:start'),
+  cancelTask: request('tasks:cancel'),
+  showItem: request('shell:show-item'),
+  fitWindow: request('window:fit-content'),
+  getPathForFile: (file) => webUtils.getPathForFile(file),
+  onTaskEvent: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, taskEvent: TaskExecutionEvent) => listener(taskEvent);
+    ipcRenderer.on(taskEvents, handler);
+    return () => ipcRenderer.removeListener(taskEvents, handler);
   },
-  showItem: (filePath: string): Promise<boolean> => ipcRenderer.invoke('shell:show-item', filePath),
-  fitWindow: (request: { width: number; height: number; reducedMotion: boolean }): Promise<unknown> => ipcRenderer.invoke('window:fit-content', request),
-});
+};
+
+contextBridge.exposeInMainWorld('desktopApi', desktopApi);

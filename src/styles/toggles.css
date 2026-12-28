@@ -1,0 +1,98 @@
+/* The native checkbox stays focusable but invisible; the element after it is drawn as the control. */
+.switch-row input,
+.track-check input,
+.resource-check input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.switch-row input:focus-visible + span,
+.track-check input:focus-visible + span,
+.resource-check input:focus-visible + span {
+  outline: 2px solid #8fb5ff;
+  outline-offset: 3px;
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.switch-row:has(input:disabled) {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.switch-row span {
+  position: relative;
+  width: 30px;
+  height: 17px;
+  border-radius: var(--radius-pill);
+  background: #303b48;
+  transition: background-color var(--motion-base) var(--ease-standard);
+}
+
+.switch-row span::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #a7b1bd;
+  transition:
+    transform var(--motion-base) var(--ease-emphasized),
+    background-color var(--motion-base) var(--ease-standard);
+}
+
+.switch-row input:checked + span {
+  background: var(--accent);
+}
+
+.switch-row input:checked + span::after {
+  background: white;
+  transform: translateX(13px);
+}
+
+.track-check,
+.resource-check {
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.track-check span,
+.resource-check span {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  border: 1px solid #344457;
+  border-radius: var(--radius-tile);
+  background: #111a24;
+  color: var(--subtle);
+  transition:
+    transform var(--motion-base) var(--ease-emphasized),
+    color var(--motion-base) var(--ease-standard),
+    border-color var(--motion-base) var(--ease-standard),
+    background-color var(--motion-base) var(--ease-standard);
+}
+
+.track-check:hover span {
+  border-color: #506782;
+  transform: scale(1.05);
+}
+
+.track-check input:checked + span,
+.resource-check input:checked + span {
+  border-color: rgba(91, 140, 255, 0.65);
+  background: rgba(91, 140, 255, 0.2);
+  box-shadow: 0 0 0 2px rgba(91, 140, 255, 0.08);
+  color: var(--accent-palest);
+}

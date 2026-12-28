@@ -1,0 +1,123 @@
+.workspace-layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.workspace-main {
+  --workspace-gutter: 20px;
+
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow: auto;
+  background: #0c121a;
+  scrollbar-width: thin;
+}
+
+.workbench-layout {
+  display: grid;
+  align-items: start;
+  gap: 16px;
+  flex: 1 0 auto;
+  min-height: 0;
+  margin: 0 var(--workspace-gutter) 18px;
+}
+
+/* Side by side, the resize toolbar hangs above the panel so that panel and queue start on the same line. */
+.layout-batch,
+.layout-focused {
+  padding-top: var(--resize-toolbar-height);
+}
+
+.workbench-layout.layout-batch {
+  grid-template-columns: minmax(350px, 0.85fr) minmax(500px, 1.15fr);
+}
+
+.workbench-layout.layout-focused {
+  grid-template-columns: minmax(480px, 1.25fr) minmax(340px, 0.75fr);
+}
+
+.workbench-layout.layout-composition {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.workbench-layout > .task-table-shell {
+  width: 100%;
+  height: max(440px, calc(100dvh - 375px));
+  min-height: 0;
+}
+
+.workbench-layout.layout-composition > .task-table-shell {
+  flex: 0 0 214px;
+  height: 214px;
+}
+
+.workbench-layout.layout-composition > .task-table-shell:has(.empty-state) {
+  flex-basis: 240px;
+  height: 240px;
+}
+
+.layout-focused > .task-table-shell {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.inspector-workspace {
+  width: 100%;
+  min-width: 0;
+}
+
+.layout-focused > .inspector-workspace {
+  grid-row: 1;
+  grid-column: 1;
+}
+
+.layout-composition .inspector-workspace {
+  flex: 1;
+}
+
+@media (max-width: 1230px) {
+  .workspace-main {
+    --workspace-gutter: 12px;
+  }
+
+  .workbench-layout {
+    gap: 12px;
+  }
+
+  .workbench-layout.layout-batch {
+    grid-template-columns: minmax(300px, 0.78fr) minmax(430px, 1.22fr);
+  }
+
+  .workbench-layout.layout-focused {
+    grid-template-columns: minmax(410px, 1.2fr) minmax(310px, 0.8fr);
+  }
+}
+
+@media (max-width: 1060px) {
+  .workbench-layout.layout-batch,
+  .workbench-layout.layout-focused {
+    display: flex;
+    flex-direction: column;
+    padding-top: 0;
+  }
+
+  .workbench-layout > .task-table-shell {
+    flex: 0 0 255px;
+    height: 255px;
+  }
+
+  .layout-focused > .inspector-workspace {
+    order: -1;
+  }
+}
+
+@media (max-width: 1000px) {
+  .workspace-layout {
+    min-width: 850px;
+  }
+}

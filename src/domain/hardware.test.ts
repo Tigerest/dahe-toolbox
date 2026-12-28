@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { resolveHardwareEncoder } from './hardware';
-import type { MediaTask } from './types';
+import type { FfmpegCapabilities } from '../../shared/ipc';
+import type { MediaTask } from '../../shared/types';
 import { DEFAULT_PARAMETERS } from './features';
 
 const task: MediaTask = {

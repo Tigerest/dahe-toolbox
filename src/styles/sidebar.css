@@ -1,0 +1,130 @@
+.feature-bar {
+  display: flex;
+  flex: 0 0 174px;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 22px 12px 12px;
+  border-right: 1px solid var(--line-soft);
+  background: #0e141d;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.feature-bar-label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 0 10px 10px;
+  color: #e1e8f2;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.feature-bar-label span {
+  color: var(--subtle);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+}
+
+.feature-scroll {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.feature-group-label {
+  padding: 18px 10px 7px;
+  color: #7e8da2;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+
+.feature-button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 43px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-tile);
+  background: transparent;
+  color: var(--muted);
+  transition:
+    color var(--motion-base) var(--ease-standard),
+    background-color var(--motion-base) var(--ease-standard),
+    border-color var(--motion-base) var(--ease-standard),
+    transform var(--motion-base) var(--ease-emphasized);
+}
+
+.feature-button:hover {
+  border-color: var(--line-soft);
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--text);
+  transform: translateY(-1px);
+}
+
+.feature-button.is-active {
+  border-color: #324b75;
+  background: #1c2d4d;
+  color: var(--accent-palest);
+}
+
+.feature-button svg {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+
+.feature-button.is-active svg {
+  color: var(--accent-bright);
+}
+
+.feature-button span {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.sidebar-note {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: auto 8px 0;
+  padding-top: 32px;
+  color: #7e8da2;
+  font-size: 10px;
+  line-height: 1.8;
+}
+
+.sidebar-note strong {
+  color: #a1b2c6;
+  font-weight: 500;
+}
+
+@media (max-width: 1230px) {
+  .feature-bar {
+    flex-basis: 152px;
+    padding-right: 8px;
+    padding-left: 8px;
+  }
+
+  .feature-button {
+    padding-left: 9px;
+  }
+}
+
+@media (max-height: 780px) {
+  .feature-group-label {
+    padding-top: 13px;
+  }
+
+  .sidebar-note {
+    display: none;
+  }
+}

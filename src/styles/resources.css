@@ -1,0 +1,234 @@
+.resource-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.resource-tabs {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: #0c131c;
+}
+
+.resource-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 31px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.resource-tabs button.is-active {
+  border-color: rgba(91, 140, 255, 0.38);
+  background: rgba(91, 140, 255, 0.14);
+  color: #d9e5ff;
+  transform: translateY(-1px);
+}
+
+.resource-tabs button b {
+  display: grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--subtle);
+  font-size: 10px;
+}
+
+.resource-tabs button.is-active b {
+  background: rgba(91, 140, 255, 0.2);
+  color: #dbe6ff;
+}
+
+.resource-tabs > span {
+  margin-left: auto;
+  padding-right: 8px;
+  color: var(--subtle);
+  font-size: 10px;
+}
+
+.resource-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 46px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: linear-gradient(110deg, rgba(91, 140, 255, 0.075), rgba(14, 21, 30, 0.72));
+}
+
+.resource-toolbar > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.resource-toolbar strong {
+  color: #d5dfeb;
+  font-size: 12px;
+}
+
+.resource-toolbar span {
+  color: var(--subtle);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.resource-toolbar > button,
+.resource-empty button,
+.add-first-chapter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 29px;
+  padding: 0 10px;
+  border: 1px solid rgba(91, 140, 255, 0.38);
+  border-radius: var(--radius-control);
+  background: var(--accent-wash);
+  color: var(--accent-pale);
+  font-size: 9px;
+}
+
+.resource-toolbar > button:hover,
+.resource-empty button:hover,
+.add-first-chapter:hover {
+  border-color: rgba(119, 161, 255, 0.65);
+  background: rgba(91, 140, 255, 0.19);
+}
+
+/* :where() adds no weight, so a pressed .add-first-chapter still shrinks like every other button. */
+.resource-toolbar > button:hover:where(:not(:disabled)),
+.resource-empty button:hover:where(:not(:disabled)),
+.add-first-chapter:hover:where(:not(:disabled)) {
+  transform: translateY(-1px);
+}
+
+.resource-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 180px;
+  border: 1px dashed #304055;
+  border-radius: var(--radius-panel);
+  background: rgba(14, 21, 30, 0.62);
+  color: var(--accent-bright);
+}
+
+.resource-empty strong {
+  color: #cbd6e2;
+  font-size: 11px;
+}
+
+.resource-empty span {
+  color: var(--subtle);
+  font-size: 8px;
+}
+
+/* Fields and buttons inside the rows of tracks, attachments and chapters. */
+.track-language input,
+.track-name input,
+.attachment-row label input,
+.chapter-row label input,
+.chapter-translation input {
+  width: 100%;
+  height: 29px;
+  padding: 0 7px;
+  border: 1px solid #2c3949;
+  border-radius: var(--radius-small);
+  outline: 0;
+  color: #d7e0eb;
+  font-size: 11px;
+  transition:
+    border-color var(--motion-base) var(--ease-standard),
+    box-shadow var(--motion-base) var(--ease-standard),
+    background-color var(--motion-base) var(--ease-standard);
+}
+
+.track-language input,
+.track-name input {
+  background: #0b121a;
+}
+
+.attachment-row label input,
+.chapter-row label input,
+.chapter-translation input {
+  background: #0a1119;
+}
+
+.track-language input:focus,
+.track-name input:focus,
+.attachment-row label input:focus,
+.chapter-row label input:focus,
+.chapter-translation input:focus {
+  border-color: var(--accent);
+  background: #0e1621;
+  box-shadow: 0 0 0 2px var(--accent-wash);
+}
+
+.track-language small,
+.track-name small,
+.track-output small,
+.attachment-row label small,
+.chapter-row label small {
+  color: var(--subtle);
+  font-size: 10px;
+}
+
+.track-flags button,
+.attachment-actions button,
+.chapter-flags button,
+.chapter-actions button,
+.chapter-translation button,
+.edition-flags button {
+  border: 1px solid #2c3949;
+  border-radius: var(--radius-small);
+  background: var(--surface-inset);
+  color: var(--subtle);
+}
+
+.attachment-actions button,
+.chapter-actions button,
+.chapter-translation button,
+.edition-flags button {
+  display: grid;
+  place-items: center;
+  min-width: 27px;
+  height: 27px;
+  padding: 0 7px;
+}
+
+.attachment-actions button:hover,
+.chapter-actions button:hover,
+.chapter-translation button:hover,
+.edition-flags button:hover {
+  border-color: #465b74;
+  background: #172231;
+  color: #d4deea;
+}
+
+.attachment-actions,
+.chapter-actions,
+.edition-flags {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}

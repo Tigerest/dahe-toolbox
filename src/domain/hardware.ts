@@ -1,4 +1,5 @@
-import type { MediaTask } from './types';
+import type { FfmpegCapabilities } from '../../shared/ipc';
+import type { MediaTask } from '../../shared/types';
 
 export interface HardwareResolution {
   task: MediaTask;

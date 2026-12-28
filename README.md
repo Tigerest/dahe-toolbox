@@ -1,10 +1,12 @@
-# 大河工具箱 Dahe Toolbox 1.3.0
+# 大河工具箱 Dahe Toolbox 1.4.0
 
 大河工具箱是一款面向 Windows x64 的任务式 FFmpeg / MKVToolNix 图形界面。工作流遵循“先选择功能和预设，再拖入文件”，主页面集中显示任务、进度与错误；视频预览只在需要时交给 mpv，不占用主工作区。
 
-## 1.3.0 工作区交互更新
+## 1.4.0 更新
 
-这一版按功能重新整理工作区，并完善反复编辑、导出的流程：
+功能和界面与 1.3.0 相同，内部代码整体重写，并修复了一批问题，例如：没有真正导出却显示“已完成”、简繁体语言标签丢失、带章节的 MP4 无法封装、剪切任务的进度不准、退出时可能丢失最后的修改。完整列表见 [1.4.0 发布说明](docs/RELEASE_NOTES_v1.4.0.md)。1.3.0 的任务记录可以直接继续使用。
+
+## 工作区
 
 - 分组侧栏固定显示全部八项功能；每项功能提供使用步骤、能力说明和常用设置的直达入口。
 - 转码采用批量队列与编码面板，剪切/音频/字幕/图片采用编辑为主的工作区，合并/MKV/轨道提取采用紧凑队列与大编辑器。
@@ -43,8 +45,8 @@ Windows 开启“减少动态效果”时，窗口与页面动画会近乎即时
 
 GitHub Release 提供：
 
-- `Dahe-Toolbox-1.3.0-x64-setup.exe`：NSIS 安装版。
-- `Dahe-Toolbox-1.3.0-x64-portable.exe`：无需安装的便携版。
+- `Dahe-Toolbox-1.4.0-x64-setup.exe`：NSIS 安装版。
+- `Dahe-Toolbox-1.4.0-x64-portable.exe`：无需安装的便携版。
 
 两种版本都内置 FFmpeg、FFprobe 9.0.1，以及 MKVToolNix 100.0 的 `mkvmerge`、`mkvextract`、`mkvpropedit` 和 `mkvinfo`，不依赖系统 PATH。软件尚未代码签名，Windows 可能显示 SmartScreen 提示；请在 Release 中核对 SHA-256。
 
@@ -54,7 +56,7 @@ GitHub Release 提供：
 
 ```powershell
 npm install
-pwsh -File scripts/fetch-engines.ps1
+powershell -ExecutionPolicy Bypass -File scripts/fetch-engines.ps1
 npm run dev
 ```
 
@@ -70,11 +72,13 @@ npm run dist:win -- --publish never
 
 `fetch-engines.ps1` 会验证上游发行包及 MKVToolNix 可执行文件的 SHA-256。`npm run test:integration` 使用真实核心生成媒体，回读并验证转码、剪切、GIF、轨道提取、附件增删改替换、嵌套多语言章节、取消、错误和不完整输出清理。
 
-`npm run test:ui` 在 Windows 上启动独立的 Electron 测试实例，以真实拖放、媒体处理和界面操作检查完整工作流。测试素材、独立状态和截图写入 `.artifacts/workflow-check-*`，不使用日常应用的任务数据。
+`npm run test:ui` 在 Windows 上启动独立的 Electron 测试实例，以真实拖放、媒体处理和界面操作检查完整工作流。测试素材、独立状态和截图写入 `.artifacts/ui/`，不使用日常应用的任务数据。
 
-构建后可用 `node scripts/ui-workflow-check.mjs release/Dahe-Toolbox-1.3.0-x64-portable.exe` 对实际便携版运行同一套流程检查。
+打包后可用 `node tests/ui/run.mjs --app release/win-unpacked/大河工具箱.exe` 对实际程序运行同一套检查。检查便携版时加上 `--jobs 1`，因为它每次都解压到同一个临时目录。
 
 ## 架构与安全边界
+
+代码怎么分、改某类东西去哪里，见 [代码结构](docs/ARCHITECTURE.md)。
 
 - Electron Renderer 开启 `contextIsolation` 与沙箱，关闭 Node 集成；文件和进程能力只通过受限 IPC 暴露。
 - IPC 校验绝对路径、任务结构、附件和章节字段；所有媒体核心均使用结构化参数数组启动，不经过 shell。
@@ -93,8 +97,10 @@ GUI 仅把这些未修改的命令行程序作为独立进程运行，不包含 
 ## 已知限制
 
 - 当前只发布 Windows x64，尚未代码签名。
+- 开启“允许覆盖”后，导出中途失败或取消会让原来的同名文件变得不完整。
+- 请只打开一个窗口：同时打开两个会互相覆盖任务记录；便携版还共用同一个临时解压目录，关闭其中一个会影响另一个。
 - mpv 未内置；预览使用系统 mpv。没有 mpv 不影响转码、MKV 封装、附件/章节编辑或轨道提取。
-- 章节编辑器覆盖常用层级、时间、多语言和标记；Matroska 的跨文件 Segment UID、Chapter Process 等少见高级字段尚未提供表单。
+- 章节编辑器覆盖常用层级、时间、多语言和标记；Matroska 的跨文件 Segment UID、Chapter Process 等少见高级字段尚未提供表单。不修改章节时它们会原样保留，修改后不再写入。
 - 外置字幕自动配对/烧录、文字或图片水印及可视化滤镜链尚未实现。
 - VobSub 提取会产生配对的 `.idx` + `.sub`，界面以 `.idx` 为代表文件。
 - 无损合并要求输入流规格一致；硬件编码可用性取决于显卡、驱动与 FFmpeg 接口版本。

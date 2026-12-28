@@ -1,0 +1,70 @@
+.attachment-editor,
+.chapter-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: resource-enter var(--motion-slow) var(--ease-emphasized) both;
+}
+
+.attachment-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.attachment-row {
+  display: grid;
+  grid-template-columns:
+    38px minmax(105px, 0.65fr) minmax(150px, 1fr) minmax(170px, 0.85fr)
+    minmax(180px, 1.2fr) 62px;
+  align-items: center;
+  gap: 8px;
+  min-width: 900px;
+  min-height: 58px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface-row);
+  opacity: 0.56;
+  transition:
+    opacity var(--motion-base) var(--ease-standard),
+    border-color var(--motion-base) var(--ease-standard),
+    background-color var(--motion-base) var(--ease-standard),
+    transform var(--motion-base) var(--ease-emphasized);
+}
+
+.attachment-row.is-selected {
+  border-color: rgba(91, 140, 255, 0.24);
+  background: linear-gradient(90deg, rgba(91, 140, 255, 0.07), var(--surface-row) 36%);
+  opacity: 1;
+}
+
+.attachment-row:hover {
+  border-color: #35465a;
+  transform: translateX(1px);
+}
+
+.attachment-identity,
+.attachment-row > label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.attachment-identity b {
+  color: #d4deea;
+  font-size: 11px;
+}
+
+.attachment-identity small {
+  overflow: hidden;
+  color: var(--subtle);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attachment-actions button {
+  font-size: 8px;
+}

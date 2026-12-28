@@ -1,0 +1,173 @@
+/* In narrow queues each task is a card: checkbox, texts and status share a three column grid. */
+.is-cards .queue-toolbar {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.is-cards .queue-controls {
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.is-cards .task-search {
+  flex: 1;
+  width: 130px;
+}
+
+.is-cards .task-filter {
+  padding: 0 6px;
+}
+
+.is-cards .queue-start {
+  min-width: 0;
+  padding: 0 9px;
+  font-size: 11px;
+}
+
+.is-cards .queue-actions {
+  column-gap: 5px;
+}
+
+.is-cards .queue-blocker {
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.is-cards .table-viewport {
+  overflow-x: hidden;
+}
+
+.is-cards .table-heading {
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+  padding: 0 12px;
+}
+
+.is-cards .table-heading > span {
+  display: none;
+}
+
+.is-cards .table-heading::after {
+  content: '全选列表 · 点击卡片编辑';
+  color: #90a4bf;
+}
+
+.is-cards .task-scroll {
+  min-width: 0;
+  padding: 8px;
+}
+
+.is-cards .task-row {
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 9px;
+  min-width: 0;
+  margin-bottom: 8px;
+  padding: 12px;
+  border: 1px solid #28384d;
+  border-radius: var(--radius-tile);
+}
+
+.is-cards .task-row.is-selected {
+  border-color: #507bcc;
+  background: #172944;
+  box-shadow: inset 3px 0 #6795ff;
+}
+
+.is-cards .task-row > .check-cell {
+  grid-row: 1;
+  grid-column: 1;
+}
+
+.is-cards .task-row > .status-badge {
+  grid-row: 1;
+  grid-column: 3;
+  justify-self: end;
+}
+
+.is-cards .task-row > .file-cell:nth-child(3) {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.is-cards .task-row > .file-cell:nth-child(3) small {
+  display: none;
+}
+
+.is-cards .task-row > .scheme-cell {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  grid-row: 2;
+  grid-column: 2 / 4;
+}
+
+.is-cards .task-row > .scheme-cell b {
+  color: #97afce;
+  font-size: 10px;
+}
+
+.is-cards .task-row > .file-cell:nth-child(5) {
+  grid-row: 3;
+  grid-column: 2 / 4;
+  padding-top: 7px;
+  border-top: 1px solid #27374d;
+}
+
+.is-cards .task-row > .file-cell:nth-child(5) b {
+  color: #adbed4;
+  font-size: 11px;
+}
+
+.is-cards .task-row > .file-cell:nth-child(5) b::before {
+  content: '输出  ';
+  color: #718aa9;
+  font-size: 10px;
+}
+
+.is-cards .task-row > .row-progress {
+  grid-row: 4;
+  grid-column: 2;
+}
+
+.is-cards .task-row > .row-actions {
+  grid-row: 4;
+  grid-column: 3;
+}
+
+@media (max-width: 1230px) {
+  .is-cards .queue-start {
+    flex: 1 0 100%;
+  }
+}
+
+@media (max-width: 1060px) {
+  .is-cards .queue-toolbar {
+    flex-wrap: nowrap;
+  }
+
+  .is-cards .queue-controls {
+    flex: 1;
+    flex-wrap: nowrap;
+  }
+
+  .is-cards .queue-start {
+    flex: 0 0 auto;
+  }
+
+  .is-cards .task-scroll {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .is-cards .task-row {
+    width: 340px;
+    min-width: 340px;
+  }
+
+  .is-cards .empty-state {
+    flex: 1;
+  }
+}
