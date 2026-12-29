@@ -7,8 +7,8 @@ export default {
   workspace: ({ file }) => {
     const video = [file(MEDIA.video)];
     return createWorkspace([
-      // `-re` reads the 8 s video in real time, which leaves time to cancel.
-      createTask('transcode', 'slow', video, { parameters: { customInputArgs: '-re' } }),
+      // `-re` reads the 8 s video in real time, which leaves time to cancel. FFmpeg ignores it when a subtitle track is included.
+      createTask('transcode', 'slow', video, { parameters: { customInputArgs: '-re', subtitleMode: 'disable' } }),
       createTask('transcode', 'quick', video, { parameters: { quality: 18 } }),
       createTask('merge', 'untouched', [file(MEDIA.video), file(MEDIA.resources)]),
     ]);

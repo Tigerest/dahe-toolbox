@@ -44,4 +44,4 @@ export const createMuxTask = (inputPaths: string[], changes?: Partial<TaskParame
 );
 
 /** Makes FFmpeg read its input at playback speed, so that a short clip gives a task that runs for a known time. */
-export const AT_PLAYBACK_SPEED: Partial<TaskParameters> = { customInputArgs: '-re' };
+export const AT_PLAYBACK_SPEED: Partial<TaskParameters> = { customInputArgs: '-re', subtitleMode: 'disable' };

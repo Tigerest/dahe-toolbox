@@ -47,10 +47,11 @@ async function withChapterFile(task: ExecutionTask, tools: ExecutionTools, signa
 export const runMkvmergeJob: Job = async (task, tools, context) => {
   const { mkvmerge } = tools;
   if (!mkvmerge) throw new Error('未检测到 mkvmerge 核心');
-  await produceOutputs(task, { paths: [task.outputPath] }, async () => {
+  await produceOutputs(task, { paths: [task.outputPath] }, async (locate) => {
+    const located = { ...task, outputPath: locate(task.outputPath) };
     await withChapterFile(task, tools, context.signal, (chapterFilePath) => (
-      runMkvTool('mkvmerge', mkvmerge, buildMkvmergeArgs(task, chapterFilePath), context)
+      runMkvTool('mkvmerge', mkvmerge, buildMkvmergeArgs(located, chapterFilePath), context)
     ));
-    await updateAttachmentMetadata(task, tools, context);
+    await updateAttachmentMetadata(located, tools, context);
   });
 };

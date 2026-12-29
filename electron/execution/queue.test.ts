@@ -5,13 +5,14 @@ import { DEFAULT_PARAMETERS } from '../../src/domain/features';
 import { runFfmpegJob } from './ffmpegJob';
 import type { JobContext } from './job';
 import { ExecutionQueue } from './queue';
+import { NotReplacedError } from './replacement';
 
 vi.mock('./ffmpegJob', () => ({ runFfmpegJob: vi.fn() }));
 
 interface StartedJob {
   context: JobContext;
   succeed: () => void;
-  fail: (message: string) => void;
+  fail: (error: string | Error) => void;
 }
 
 const started = new Map<string, StartedJob>();
@@ -19,7 +20,7 @@ const started = new Map<string, StartedJob>();
 beforeEach(() => {
   started.clear();
   vi.mocked(runFfmpegJob).mockReset().mockImplementation((task, _tools, context) => new Promise((resolve, reject) => {
-    started.set(task.id, { context, succeed: resolve, fail: (message) => reject(new Error(message)) });
+    started.set(task.id, { context, succeed: resolve, fail: (error) => reject(error instanceof Error ? error : new Error(error)) });
   }));
 });
 
@@ -130,6 +131,15 @@ describe('ExecutionQueue', () => {
     expect(events).toEqual(['a running', 'a complete']);
     expect(queue.cancel('a')).toBe(false);
     expect(events).toHaveLength(2);
+  });
+
+  it('tells where a finished file was kept in spite of a late cancel', async () => {
+    const { queue, events } = startQueue('a');
+    const job = await jobOf('a');
+    queue.cancel('a');
+    job.fail(new NotReplacedError('新文件保存在别处'));
+    await untilIdle(queue);
+    expect(events).toEqual(['a running', 'a failed: 新文件保存在别处']);
   });
 
   it('refuses to cancel a task from its own final event', async () => {

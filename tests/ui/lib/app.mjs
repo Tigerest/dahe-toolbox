@@ -41,6 +41,7 @@ async function findPageUrl(port) {
 /** A running copy of the app with its own profile. */
 export class App {
   #process;
+  #start;
   #log = [];
 
   /** Starts a build with a saved workspace and resolves when the app has loaded it. `flags` are Chromium switches. */
@@ -48,14 +49,18 @@ export class App {
     await mkdir(profile, { recursive: true });
     await writeFile(path.join(profile, STATE_FILE), JSON.stringify(workspace));
     const port = await findFreePort();
-    const child = spawn(build.command, [...build.args, `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, ...flags], {
-      // Keeps the window off the desktop, so a test run does not disturb whoever is using the computer.
-      windowsHide: true,
-      env: appEnvironment(),
-      stdio: ['ignore', 'ignore', 'pipe'],
-    });
-    stopWithTestRun(child);
-    const app = new App(child);
+    const start = (...switches) => {
+      const child = spawn(build.command, [...build.args, `--user-data-dir=${profile}`, ...switches, ...flags], {
+        // Keeps the window off the desktop, so a test run does not disturb whoever is using the computer.
+        windowsHide: true,
+        env: appEnvironment(),
+        stdio: ['ignore', 'ignore', 'pipe'],
+      });
+      stopWithTestRun(child);
+      return child;
+    };
+    const child = start(`--remote-debugging-port=${port}`);
+    const app = new App(child, start);
     try {
       const url = await waitUntil('the app window', () => {
         if (child.exitCode !== null) throw new UnrecoverableError(`The app exited with ${child.exitCode}\n${app.log}`);
@@ -71,8 +76,9 @@ export class App {
     }
   }
 
-  constructor(child) {
+  constructor(child, start) {
     this.#process = child;
+    this.#start = start;
     child.stderr.on('data', (chunk) => this.#log.push(chunk));
   }
 
@@ -147,6 +153,21 @@ export class App {
     await this.savedWorkspace();
     await this.page.reload();
     await this.waitUntilReady();
+  }
+
+  /** Starts the program once more with the same profile and resolves with the exit code of that second process. */
+  startAgain() {
+    return new Promise((resolve, reject) => {
+      const child = this.#start();
+      const timer = setTimeout(() => {
+        stopTree(child);
+        reject(new Error('The second start did not end'));
+      }, PACKAGED_START_TIMEOUT_MS);
+      child.once('exit', (code) => {
+        clearTimeout(timer);
+        resolve(code);
+      });
+    });
   }
 
   async close() {

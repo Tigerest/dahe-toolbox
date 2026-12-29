@@ -1,5 +1,6 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
+import { STAGING_PREFIX } from '../execution/replacement';
 
 const MAX_FILES = 5000;
 
@@ -26,6 +27,8 @@ export async function collectMediaFiles(root: string): Promise<string[]> {
     const entries = await readdir(folder, { withFileTypes: true }).catch(() => []);
     entries.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN', { numeric: true }));
     for (const entry of entries) {
+      // It holds the unfinished files of a running export.
+      if (entry.name.startsWith(STAGING_PREFIX)) continue;
       const entryPath = path.join(folder, entry.name);
       if (entry.isDirectory()) folders.push(entryPath);
       else if (entry.isFile() && isMediaFile(entry.name)) files.push(entryPath);

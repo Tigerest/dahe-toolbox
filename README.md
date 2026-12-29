@@ -1,6 +1,10 @@
-# 大河工具箱 Dahe Toolbox 1.4.0
+# 大河工具箱 Dahe Toolbox 1.4.1
 
 大河工具箱是一款面向 Windows x64 的任务式 FFmpeg / MKVToolNix 图形界面。工作流遵循“先选择功能和预设，再拖入文件”，主页面集中显示任务、进度与错误；视频预览只在需要时交给 mpv，不占用主工作区。
+
+## 1.4.1 更新
+
+开启“允许覆盖”后，新文件完整导出后才替换原来的文件，失败或取消不影响原来的文件；程序只打开一个窗口，避免两个窗口互相覆盖任务记录。见 [1.4.1 发布说明](docs/RELEASE_NOTES_v1.4.1.md)。
 
 ## 1.4.0 更新
 
@@ -45,8 +49,8 @@ Windows 开启“减少动态效果”时，窗口与页面动画会近乎即时
 
 GitHub Release 提供：
 
-- `Dahe-Toolbox-1.4.0-x64-setup.exe`：NSIS 安装版。
-- `Dahe-Toolbox-1.4.0-x64-portable.exe`：无需安装的便携版。
+- `Dahe-Toolbox-1.4.1-x64-setup.exe`：NSIS 安装版。
+- `Dahe-Toolbox-1.4.1-x64-portable.exe`：无需安装的便携版。
 
 两种版本都内置 FFmpeg、FFprobe 9.0.1，以及 MKVToolNix 100.0 的 `mkvmerge`、`mkvextract`、`mkvpropedit` 和 `mkvinfo`，不依赖系统 PATH。软件尚未代码签名，Windows 可能显示 SmartScreen 提示；请在 Release 中核对 SHA-256。
 
@@ -74,7 +78,7 @@ npm run dist:win -- --publish never
 
 `npm run test:ui` 在 Windows 上启动独立的 Electron 测试实例，以真实拖放、媒体处理和界面操作检查完整工作流。测试素材、独立状态和截图写入 `.artifacts/ui/`，不使用日常应用的任务数据。
 
-打包后可用 `node tests/ui/run.mjs --app release/win-unpacked/大河工具箱.exe` 对实际程序运行同一套检查。检查便携版时加上 `--jobs 1`，因为它每次都解压到同一个临时目录。
+打包后可用 `node tests/ui/run.mjs --app release/win-unpacked/大河工具箱.exe` 对实际程序运行同一套检查。
 
 ## 架构与安全边界
 
@@ -82,7 +86,7 @@ npm run dist:win -- --publish never
 
 - Electron Renderer 开启 `contextIsolation` 与沙箱，关闭 Node 集成；文件和进程能力只通过受限 IPC 暴露。
 - IPC 校验绝对路径、任务结构、附件和章节字段；所有媒体核心均使用结构化参数数组启动，不经过 shell。
-- 默认禁止覆盖已有输出；状态文件限制结构、任务数量和总大小。
+- 默认禁止覆盖已有输出；允许覆盖时，新文件完整导出后才替换原来的文件；状态文件限制结构、任务数量和总大小。
 - 本项目是独立实现，只参考任务式媒体工具的一般交互思路；未复制、修改或派生 FFBox 的受限制源码。
 
 ## 许可与第三方核心
@@ -97,8 +101,7 @@ GUI 仅把这些未修改的命令行程序作为独立进程运行，不包含 
 ## 已知限制
 
 - 当前只发布 Windows x64，尚未代码签名。
-- 开启“允许覆盖”后，导出中途失败或取消会让原来的同名文件变得不完整。
-- 请只打开一个窗口：同时打开两个会互相覆盖任务记录；便携版还共用同一个临时解压目录，关闭其中一个会影响另一个。
+- 同一个 Windows 用户只能打开一个窗口，安装版、便携版和 `npm start` 互相算同一个程序，因为它们共用任务记录。
 - mpv 未内置；预览使用系统 mpv。没有 mpv 不影响转码、MKV 封装、附件/章节编辑或轨道提取。
 - 章节编辑器覆盖常用层级、时间、多语言和标记；Matroska 的跨文件 Segment UID、Chapter Process 等少见高级字段尚未提供表单。不修改章节时它们会原样保留，修改后不再写入。
 - 外置字幕自动配对/烧录、文字或图片水印及可视化滤镜链尚未实现。

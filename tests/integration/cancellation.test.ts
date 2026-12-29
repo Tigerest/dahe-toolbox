@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { beforeAll, expect, it } from 'vitest';
 import type { TaskExecutionEvent } from '../../shared/ipc';
 import type { MediaTask } from '../../shared/types';
@@ -53,6 +54,24 @@ describeWithEngines('cancellation', () => {
     const task = await withSourceInfo(createTask('track-extract', 'extract-audio-all', [source]));
     expect(outputPaths(task)).toHaveLength(2);
     await cancelWhen(task, (event) => event.type === 'progress');
+  });
+
+  it.each<{ engine: string; create: () => MediaTask | Promise<MediaTask> }>([
+    { engine: 'FFmpeg', create: () => createTask('lossless-trim', 'trim-copy', [source], { ...AT_PLAYBACK_SPEED, overwrite: true }) },
+    { engine: 'mkvmerge', create: () => createMuxTask([source], { overwrite: true }) },
+    { engine: 'mkvextract', create: () => withSourceInfo(createTask('track-extract', 'extract-audio-all', [source], { overwrite: true })) },
+  ])('leaves the files that $engine was going to replace', async ({ create }) => {
+    const task = await create();
+    await mkdir(task.outputDirectory, { recursive: true });
+    await Promise.all(outputPaths(task).map((file) => writeFile(file, 'an earlier result')));
+    const before = await readdir(task.outputDirectory);
+    const events = await runTasks([task], (event, queue) => {
+      if (event.type === 'progress') queue.cancel(task.id);
+    });
+
+    expect(finalEvent(events, task.id)).toMatchObject({ status: 'cancelled' });
+    expect(await readdir(task.outputDirectory)).toEqual(before);
+    expect(await Promise.all(outputPaths(task).map((file) => readFile(file, 'utf8')))).toEqual(outputPaths(task).map(() => 'an earlier result'));
   });
 
   it('takes a waiting task out of the queue and finishes the running one', async () => {

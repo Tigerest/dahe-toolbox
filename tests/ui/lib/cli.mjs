@@ -9,7 +9,8 @@ export function parseJobs(value) {
 
 /** Folder name for the results of one run in local time, for example `2026-08-24_10-15-30`. */
 export function timestamp() {
-  return new Date().toLocaleString('sv-SE').replace(' ', '_').replaceAll(':', '-');
+  // Two runs that start in the same second must not share their profiles.
+  return `${new Date().toLocaleString('sv-SE').replace(' ', '_').replaceAll(':', '-')}_${process.pid}`;
 }
 
 /** Runs a command line tool. `main` returns the exit code. */

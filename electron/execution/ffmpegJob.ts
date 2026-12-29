@@ -5,11 +5,17 @@ import { parseTrimRange, trimmedDuration } from '../../shared/time';
 import type { ExecutionTask } from '../../shared/types';
 import { runProcess } from '../process/runProcess';
 import { withTemporaryDirectory } from '../process/temporaryDirectory';
-import { assertSucceeded, unreadableSource } from './errors';
+import { assertSucceeded, describeFailure, unreadableSource } from './errors';
 import type { Job } from './job';
 import { continuesAfter, probeDurations } from './mediaDuration';
 import { produceOutputs } from './outputs';
 import { createFfmpegProgressReader } from './progress';
+
+/**
+ * The rest of a source could not be read, for example because a network drive is gone. FFmpeg still ends with
+ * exit code 0. The other reasons are those it gives for damaged content, which is exported as far as it goes.
+ */
+const READING_FAILED = /Error during demuxing: (?!Invalid data|Cannot allocate memory|Not yet implemented)/;
 
 /** FFmpeg finishes the current packet and closes its files when it reads this on stdin. */
 const QUIT_COMMAND = 'q\n';
@@ -33,8 +39,8 @@ export const runFfmpegJob: Job = async (task, tools, { signal, reportProgress })
   const { sources, outputPath, parameters } = task;
   if (!ffmpeg) throw new Error('未检测到 FFmpeg 核心');
   await withConcatList(task, async (concatListPath) => {
-    const args = buildFfmpegArgs(task, { concatListPath, reportProgress: true });
-    await produceOutputs(task, { paths: [outputPath] }, async () => {
+    await produceOutputs(task, { paths: [outputPath] }, async (locate) => {
+      const args = buildFfmpegArgs({ ...task, outputPath: locate(outputPath) }, { concatListPath, reportProgress: true });
       const durations = await probeDurations(ffprobe, sources, signal);
       const unreadable = durations.indexOf(undefined);
       // FFmpeg skips list entries it cannot open and still ends with exit code 0, so the film would be too short.
@@ -57,6 +63,7 @@ export const runFfmpegJob: Job = async (task, tools, { signal, reportProgress })
         onStdout: createFfmpegProgressReader(outputDuration, reportProgress),
       });
       assertSucceeded(result, { program: 'FFmpeg', log: result.stderr, successCodes: [0] });
+      if (READING_FAILED.test(result.stderr)) throw new Error(describeFailure(result.stderr, 'FFmpeg'));
     });
   });
 };

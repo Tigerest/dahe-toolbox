@@ -34,7 +34,7 @@ function MkvOutputFields({ parameters, onChange, engine }: TabProps & { engine: 
       )}
       <SwitchField
         label="允许覆盖"
-        description="关闭时遇到同名输出会停止；开启后 MKVToolNix 可以替换已有目标。"
+        description="关闭时遇到同名文件会停止；开启后，导出成功才会替换原来的文件。"
         checked={parameters.overwrite}
         onText="允许覆盖"
         offText="安全模式"
@@ -74,7 +74,7 @@ function FfmpegOutputFields({ parameters, onChange, featureId }: TabProps & { fe
       />
       <SwitchField
         label="允许覆盖"
-        description="关闭时FFmpeg会在目标已存在时停止，避免误删原文件或已有输出。"
+        description="关闭时遇到同名文件会停止；开启后，导出成功才会替换原来的文件。"
         checked={parameters.overwrite}
         onText="允许覆盖"
         offText="安全模式"

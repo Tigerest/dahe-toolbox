@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rename, rm, stat, symlink, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -68,16 +68,41 @@ describe('produceOutputs', () => {
     expect(await exists(output)).toBe(false);
   });
 
-  it('never deletes a file that existed before', async () => {
+  it('replaces a file only after success, with the timestamps of the source', async () => {
     const existing = path.join(workspace, 'existing.mkv');
     await writeFile(existing, 'earlier result');
-    const failed = produceOutputs(task({ overwrite: true }), { paths: [existing, output] }, async () => {
-      await writeFile(output, 'partial');
+    await utimes(source, new Date('2020-01-02T03:04:05Z'), new Date('2021-02-03T04:05:06Z'));
+    const failed = produceOutputs(task({ overwrite: true }), { paths: [existing, output] }, async (locate) => {
+      await writeFile(locate(existing), 'partial');
+      await writeFile(locate(output), 'partial');
       throw new Error('编码失败');
     });
     await expect(failed).rejects.toThrow('编码失败');
     expect(await readFile(existing, 'utf8')).toBe('earlier result');
     expect(await exists(output)).toBe(false);
+
+    await produceOutputs(task({ overwrite: true }), { paths: [existing] }, (locate) => writeFile(locate(existing), 'result'));
+    expect(await readFile(existing, 'utf8')).toBe('result');
+    expect((await stat(existing)).mtime.toISOString()).toBe('2021-02-03T04:05:06.000Z');
+  });
+
+  it('keeps a finished file when its source is gone by then', async () => {
+    await produceOutputs(task(), { paths: [output] }, async () => {
+      await writeFile(output, 'result');
+      await rename(source, `${source}.moved`);
+    });
+    expect(await readFile(output, 'utf8')).toBe('result');
+  });
+
+  it('does not replace a source, whatever its path looks like', async () => {
+    const linked = path.join(workspace, 'linked');
+    await symlink(workspace, linked, 'junction');
+    const write = vi.fn();
+    for (const spelling of [source, path.join(linked, 'source.mkv')]) {
+      await expect(produceOutputs(task({ overwrite: true }), { paths: [spelling] }, write)).rejects.toThrow('输出路径与源文件相同，请更改后缀或输出目录。');
+    }
+    expect(write).not.toHaveBeenCalled();
+    expect(await readFile(source, 'utf8')).toBe('source');
   });
 
   it('refuses to replace a file without permission', async () => {

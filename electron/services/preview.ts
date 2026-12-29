@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { homedir } from 'node:os';
 import type { Outcome } from '../../shared/ipc';
 import type { Engines } from './engines';
 import { fileProblem } from './files';
@@ -7,6 +8,8 @@ import { fileProblem } from './files';
 function openPlayer(player: string, filePath: string): Promise<Outcome> {
   return new Promise((resolve) => {
     const child = spawn(player, ['--force-window=yes', '--', filePath], {
+      // Windows cannot remove the working folder of a running program, and the portable version removes its own at the end.
+      cwd: homedir(),
       detached: true,
       windowsHide: false,
       shell: false,

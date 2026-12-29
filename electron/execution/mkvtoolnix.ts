@@ -13,6 +13,9 @@ const SUCCESS_CODES = {
   mkvextract: [0],
 };
 
+/** mkvmerge ends with this line. Windows also gives a program that was ended from outside the exit code 1. */
+const FILE_IS_COMPLETE = /^Multiplexing took /m;
+
 /** Windows accepts 32,767 characters. */
 const MAX_COMMAND_LENGTH = 30_000;
 /** A space and the quotation marks around the argument. */
@@ -54,4 +57,5 @@ export async function runMkvTool(
     runProcess(executable, accepted, { signal, onStdout: createPercentReader(reportProgress) })
   ));
   assertSucceeded(result, { program, log: `${result.stdout}\n${result.stderr}`, successCodes: SUCCESS_CODES[program] });
+  if (program === 'mkvmerge' && result.code === 1 && !FILE_IS_COMPLETE.test(result.stdout)) throw new Error('mkvmerge 被中断，没有写完输出文件');
 }

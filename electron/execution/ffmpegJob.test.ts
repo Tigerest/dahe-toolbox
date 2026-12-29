@@ -52,6 +52,8 @@ function mockEngines(duration: number, encode: (args: string[], options: NonNull
   ));
 }
 
+const demuxingError = (reason: string) => `[in#0/matroska,webm @ 0001] Error during demuxing: ${reason}\n`;
+
 const temporaryFolders = async () => (await readdir(workspace)).filter((name) => name.startsWith('dahe-'));
 
 describe('runFfmpegJob', () => {
@@ -149,6 +151,17 @@ describe('runFfmpegJob', () => {
     await expect(run(job).finished).rejects.toThrow('输出文件已存在；如需替换，请开启“允许覆盖”');
     expect(runProcess).not.toHaveBeenCalled();
     expect(await readFile(job.outputPath, 'utf8')).toBe('earlier result');
+  });
+
+  it('fails when the rest of a source cannot be read, although FFmpeg does not', async () => {
+    mockEngines(10, () => ({ ...ENDED, stderr: demuxingError('Permission denied') }));
+    await expect(run(task()).finished).rejects.toThrow('Error during demuxing: Permission denied');
+  });
+
+  // What FFmpeg says depends on the damage: a wrong size, for example, asks for an impossible amount of memory.
+  it.each(['Invalid data found when processing input', 'Cannot allocate memory', 'Not yet implemented in FFmpeg, patches welcome'])('exports a damaged source as far as it goes (%s)', async (reason) => {
+    mockEngines(10, () => ({ ...ENDED, stderr: demuxingError(reason) }));
+    await expect(run(task()).finished).resolves.toBeUndefined();
   });
 
   it('fails with the end of the log and removes the partial output', async () => {

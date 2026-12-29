@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
+import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { previewMedia } from './preview';
@@ -23,7 +24,7 @@ beforeEach(() => { vi.mocked(spawn).mockReset(); });
 it('starts a detached player and lets go of it', async () => {
   const player = playerThat('spawn');
   expect(await previewMedia(withPlayer, clip)).toEqual({ ok: true });
-  expect(spawn).toHaveBeenCalledWith('C:\\mpv.exe', ['--force-window=yes', '--', clip], expect.objectContaining({ detached: true, stdio: 'ignore' }));
+  expect(spawn).toHaveBeenCalledWith('C:\\mpv.exe', ['--force-window=yes', '--', clip], expect.objectContaining({ detached: true, stdio: 'ignore', cwd: homedir() }));
   expect(player.unref).toHaveBeenCalled();
 });
 

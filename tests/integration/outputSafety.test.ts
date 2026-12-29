@@ -45,9 +45,11 @@ describeWithEngines('existing and unfinished files', () => {
 
     it('replaces an existing file when overwriting is on', async () => {
       const task = await withEarlierResult({ overwrite: true });
+      const before = await readdir(task.outputDirectory);
       await exportTask(task);
 
       expectDuration(await probe(task.outputPath), 2);
+      expect(await readdir(task.outputDirectory)).toEqual(before);
     });
   });
 
@@ -57,6 +59,16 @@ describeWithEngines('existing and unfinished files', () => {
 
     expect(await failTask(task)).not.toBe('');
     expect(await readdir(task.outputDirectory)).toEqual([]);
+  });
+
+  it('keeps the earlier file when the export that should replace it fails', async () => {
+    const task = createTask('video-transcode', 'stream-copy', [source], { outputFormat: 'webm', overwrite: true });
+    await mkdir(task.outputDirectory);
+    await writeFile(task.outputPath, EARLIER_CONTENT);
+
+    expect(await failTask(task)).not.toBe('');
+    expect(await readFile(task.outputPath, 'utf8')).toBe(EARLIER_CONTENT);
+    expect(await readdir(task.outputDirectory)).toHaveLength(1);
   });
 
   it('explains a missing source', async () => {

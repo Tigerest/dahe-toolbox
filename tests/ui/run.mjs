@@ -12,8 +12,7 @@ const USAGE = `Usage: node tests/ui/run.mjs [options]
 
   --app <folder or .exe>  Build to test. Default: this project, which must be built.
   --only <name>           Run one scenario. Can be repeated.
-  --jobs <number>         Scenarios to run at the same time. Default: 4.
-                          Use 1 for a portable .exe: all its copies unpack to the same folder.`;
+  --jobs <number>         Scenarios to run at the same time. Default: 4.`;
 
 async function loadScenarios(only) {
   const names = (await readdir(path.join(import.meta.dirname, 'scenarios'))).map((file) => path.parse(file).name);

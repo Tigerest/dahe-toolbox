@@ -23,6 +23,11 @@ it('finds media in natural order, nearest folders first', async () => {
   expect(await found()).toEqual(['第2集.MKV', '第10集.mkv', 'a/one.mp4', 'b/two.flac', 'a/deep/last.srt']);
 });
 
+it('leaves out the unfinished files of a running export', async () => {
+  await addFiles('clip.mkv', '.dahe-a1B2c3/clip.mkv');
+  expect(await found()).toEqual(['clip.mkv']);
+});
+
 it('does not follow links to other folders', async () => {
   await addFiles('library/clip.mkv');
   await symlink(path.join(root, 'library'), path.join(root, 'linked'), 'junction');

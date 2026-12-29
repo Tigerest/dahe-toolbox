@@ -64,11 +64,16 @@ describe('runMkvmergeJob', () => {
     vi.mocked(runProcess).mockImplementation(async (_command, _args, options) => {
       options?.onStdout?.('Progress: 10%\r');
       options?.onStdout?.('Progress: 10%\rWarning: something\r\n');
-      return { ...ENDED, code: 1 };
+      return { ...ENDED, code: 1, stdout: 'Warning: something\r\nMultiplexing took 0 seconds.\r\n' };
     });
     const { updates, finished } = run(task());
     await finished;
     expect(updates).toEqual([{ progress: 10 }]);
+  });
+
+  it('does not take a run that was ended from outside for one with warnings', async () => {
+    vi.mocked(runProcess).mockResolvedValue({ ...ENDED, code: 1, stdout: 'Progress: 10%\rProgress: 11%\r' });
+    await expect(run(task()).finished).rejects.toThrow('mkvmerge 被中断，没有写完输出文件');
   });
 
   it('is killed rather than asked to stop, because only FFmpeg reads commands from stdin', async () => {

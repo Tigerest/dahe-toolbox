@@ -4,6 +4,7 @@ import { runFfmpegJob } from './ffmpegJob';
 import type { Job } from './job';
 import { runMkvextractJob } from './mkvextractJob';
 import { runMkvmergeJob } from './mkvmergeJob';
+import { NotReplacedError } from './replacement';
 import type { ExecutionTools } from './tools';
 
 type Emit = (event: TaskExecutionEvent) => void;
@@ -92,7 +93,8 @@ export class ExecutionQueue {
       });
       outcome = { taskId, type: 'complete' };
     } catch (error) {
-      outcome = signal.aborted
+      // A file that was finished before the task was cancelled is kept, and the user has to know where.
+      outcome = signal.aborted && !(error instanceof NotReplacedError)
         ? { taskId, type: 'status', status: 'cancelled' }
         : { taskId, type: 'failed', error: error instanceof Error ? error.message : String(error) };
     }
